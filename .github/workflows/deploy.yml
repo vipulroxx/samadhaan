@@ -54,6 +54,15 @@ jobs:
             exit 1
           fi
 
+      - name: Stage the site files
+        # Everything tracked in git except repository-only files.
+        run: |
+          mkdir _site
+          git ls-files -z \
+            | grep -zvE '^(\.git|\.github/|migrations/|table\.sql$|config\.local\.php\.example$|composer\.json$|LICENSE$|DEPLOY\.md$|README)' \
+            | xargs -0 cp --parents -t _site
+          find _site -type f | sort
+
       - name: Write server config from secrets
         env:
           DB_HOST: ${{ secrets.DB_HOST }}
@@ -66,26 +75,33 @@ jobs:
           # shellcheck disable=SC2016  # PHP code: the $ signs must reach PHP unexpanded
           php -r '$c = ["APP_DEBUG" => "0"];
             foreach (["DB_HOST", "DB_USER", "DB_PASS", "DB_NAME", "ADMIN_EMPLOYEE_IDS"] as $k) { $c[$k] = getenv($k); }
-            echo "<?php\n// Written by the Deploy workflow from GitHub secrets. Do not edit on the server.\nreturn " . var_export($c, true) . ";\n";' > config.local.php
-          php -l config.local.php
+            echo "<?php\n// Written by the Deploy workflow from GitHub secrets. Do not edit on the server.\nreturn " . var_export($c, true) . ";\n";' > _site/config.local.php
+          php -l _site/config.local.php
 
-      - name: Upload changed files to InfinityFree
-        # Pinned to the v4.4.0 commit. Uploads only files that changed since the last deploy.
-        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
-        with:
-          server: ${{ vars.FTP_SERVER || 'ftpupload.net' }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.DS_Store
-            migrations/**
-            table.sql
-            config.local.php.example
-            composer.json
-            LICENSE
-            DEPLOY.md
-            README*
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      # lftp, not SamKirkland/FTP-Deploy-Action: InfinityFree's FTPS server resets data connections
+      # that don't reuse the control connection's TLS session (ECONNRESET), which lftp does, and lftp
+      # retries dropped transfers. The site is small, so every file is uploaded on each deploy.
+      - name: Upload to InfinityFree
+        env:
+          FTP_SERVER: ${{ vars.FTP_SERVER || 'ftpupload.net' }}
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/htdocs' }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          dir="${FTP_SERVER_DIR%/}"   # a trailing slash would make lftp create $dir/_site
+          cat > /tmp/deploy.lftp <<EOF
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set ftp:passive-mode yes
+          set net:timeout 20
+          set net:max-retries 8
+          set net:reconnect-interval-base 3
+          open --env-password -u "$FTP_USERNAME" "ftp://$FTP_SERVER"
+          mirror --reverse --delete --overwrite --verbose --no-perms --parallel=1 -x '^files for your website' -x '^index2\.html$' _site "$dir"
+          EOF
+          lftp -f /tmp/deploy.lftp
