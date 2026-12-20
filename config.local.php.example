@@ -1,0 +1,14 @@
+<?php
+// Copy to config.local.php on the server and fill in real values.
+// config.local.php is git-ignored and blocked from web access by .htaccess.
+return [
+    'DB_HOST' => 'localhost',
+    'DB_PORT' => 3306,
+    'DB_USER' => 'samadhaan',
+    'DB_PASS' => 'CHANGE-ME-strong-password',
+    'DB_NAME' => 'samadhaan',
+    // Comma-separated employee IDs that get admin access
+    'ADMIN_EMPLOYEE_IDS' => 'EMP99999',
+    // Never set to '1' in production
+    'APP_DEBUG' => '0',
+];

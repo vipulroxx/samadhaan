@@ -1,0 +1,91 @@
+# Deploys the site to the free InfinityFree host on every push to main, so files never
+# have to be uploaded by hand. Free: GitHub Actions minutes cost nothing on a public repo,
+# and InfinityFree needs no payment card. Setup and rules: see DEPLOY.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits instead of uploading over a running deploy.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Zero cost: Actions minutes are free only for public repos; a private repo skips instead of being billed.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check PHP syntax
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Check settings and database migrations
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_SCHEMA_VERSION: ${{ vars.DB_SCHEMA_VERSION }}
+        run: |
+          missing=""
+          for s in FTP_USERNAME FTP_PASSWORD DB_HOST DB_USER DB_PASS DB_NAME; do
+            [ -n "${!s}" ] || missing="$missing $s"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See DEPLOY.md, step 2."
+            exit 1
+          fi
+          # New code must not go live before the database has its migrations: e.g. 001 widens the
+          # password column, and without it upgraded password hashes would not fit.
+          latest=$(find migrations -name '[0-9]*_*.sql' 2>/dev/null | sed -E 's#.*/0*([0-9]+)_.*#\1#' | sort -n | tail -1)
+          if [ "${DB_SCHEMA_VERSION:-0}" -lt "${latest:-0}" ]; then
+            echo "::error::Database is at migration ${DB_SCHEMA_VERSION:-0}, code needs ${latest}. Run the newer files in migrations/ in phpMyAdmin, then set the repository variable DB_SCHEMA_VERSION to ${latest}. See DEPLOY.md."
+            exit 1
+          fi
+
+      - name: Write server config from secrets
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          ADMIN_EMPLOYEE_IDS: ${{ vars.ADMIN_EMPLOYEE_IDS || 'EMP99999' }}
+        # var_export escapes every value, so any character in a password is safe.
+        run: |
+          # shellcheck disable=SC2016  # PHP code: the $ signs must reach PHP unexpanded
+          php -r '$c = ["APP_DEBUG" => "0"];
+            foreach (["DB_HOST", "DB_USER", "DB_PASS", "DB_NAME", "ADMIN_EMPLOYEE_IDS"] as $k) { $c[$k] = getenv($k); }
+            echo "<?php\n// Written by the Deploy workflow from GitHub secrets. Do not edit on the server.\nreturn " . var_export($c, true) . ";\n";' > config.local.php
+          php -l config.local.php
+
+      - name: Upload changed files to InfinityFree
+        # Pinned to the v4.4.0 commit. Uploads only files that changed since the last deploy.
+        uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287
+        with:
+          server: ${{ vars.FTP_SERVER || 'ftpupload.net' }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/htdocs/' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.DS_Store
+            migrations/**
+            table.sql
+            config.local.php.example
+            composer.json
+            LICENSE
+            DEPLOY.md
+            README*

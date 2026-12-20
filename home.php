@@ -1,10 +1,10 @@
 <?php 
-    session_start();
-
-    if (isset($_SESSION['id']) && isset($_SESSION['employee_id'])) {
-        if ($_SESSION['employee_id'] == 'rootadmin1') {
-            header('Location:admin.php');
-        }
+    include "connection.php";
+    require_login();
+    if (is_admin()) {
+        redirect('admin.php');
+    }
+    $error = get_flash('error');
 ?>
 <!DOCTYPE html>
     <html>
@@ -14,12 +14,16 @@
         </head>
         <body>
             <div id="greeting">
-                <h1 style="font-size:30px;">Hello, <?php echo $_SESSION['name']; ?>!</h1>
+                <h1 style="font-size:30px;">Hello, <?php echo e($_SESSION['name']); ?>!</h1>
                 <a href="logout.php">Logout</a>
                 <a href="past.php">My Concerns</a>
             </div>
             <form action="submit.php" style="position:relative; top: 6%;" method="POST" enctype="multipart/form-data">
                 <h2>Log Your Concern</h2>
+                <?php echo csrf_field(); ?>
+                <?php if ($error) { ?>
+                    <p class="error"><?php echo e($error); ?></p>
+                <?php } ?>
                 <label for="housetype">House Type</label>
                 <select name="house-type" id="house-type">
                     <option value="A">A</option>
@@ -463,9 +467,3 @@
             </form>
         </body>
     </html>
-<?php 
-    }else{
-        header("Location: index.php");
-        exit();
-    }
-?>

@@ -1,29 +1,60 @@
 <?php
-session_start();
 include "connection.php";
+require_admin();
+csrf_verify();
 
-// Check if the form was submitted via POST
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['concern-id'])) {
-    $id = $_POST['concern-id'];
-    $attendedon = mysqli_real_escape_string($conn, $_POST['attendedon']);
-    $attendedby = mysqli_real_escape_string($conn, $_POST['attendedby']);
-    $agency = mysqli_real_escape_string($conn, $_POST['agency']);
-    $price = mysqli_real_escape_string($conn, $_POST['price']);
-    $status = mysqli_real_escape_string($conn, $_POST['status']);
-
-    // Update the concern in the database
-    $update_query = "UPDATE concern 
-                     SET attendedon='$attendedon', attendedby='$attendedby', agency='$agency', price='$price', status='$status' 
-                     WHERE id='$id'";
-
-    if (mysqli_query($conn, $update_query)) {
-        // Redirect to concern.php with the concern-id in the query string
-        header("Location: admin.php?concern-id=$id&success=Concern updated successfully");
-        exit();
-    } else {
-        die("Error updating concern: " . mysqli_error($conn));
-    }
-} else {
+$id = isset($_POST['concern-id']) ? (int) $_POST['concern-id'] : 0;
+if ($id <= 0) {
     die("Invalid request.");
 }
-?>
+
+function nullable_text($key)
+{
+    $v = isset($_POST[$key]) ? trim((string) $_POST[$key]) : '';
+    return ($v === '' || strtoupper($v) === 'UNKNOWN') ? null : mb_substr_safe($v, 255);
+}
+
+function mb_substr_safe($v, $len)
+{
+    return function_exists('mb_substr') ? mb_substr($v, 0, $len, 'UTF-8') : substr($v, 0, $len);
+}
+
+$attendedon = isset($_POST['attendedon']) ? trim((string) $_POST['attendedon']) : '';
+if ($attendedon === '' || strtoupper($attendedon) === 'UNKNOWN') {
+    $attendedon = null;
+} else {
+    $ts = strtotime($attendedon);
+    if ($ts === false) {
+        flash('error', 'Attended On must be a valid date (YYYY-MM-DD HH:MM:SS)');
+        redirect('concern.php?concern-id=' . $id);
+    }
+    $attendedon = date('Y-m-d H:i:s', $ts);
+}
+
+$attendedby = nullable_text('attendedby');
+$agency = nullable_text('agency');
+
+$price = isset($_POST['price']) ? trim((string) $_POST['price']) : '';
+if ($price === '') {
+    $price = null;
+} elseif (!ctype_digit($price)) {
+    flash('error', 'Price must be a whole number');
+    redirect('concern.php?concern-id=' . $id);
+} else {
+    $price = (int) $price;
+}
+
+$status = isset($_POST['status']) ? (string) $_POST['status'] : '';
+if (!in_array($status, ['COMPLETED', 'ONGOING', 'NOT STARTED'], true)) {
+    flash('error', 'Invalid status');
+    redirect('concern.php?concern-id=' . $id);
+}
+
+db_query(
+    "UPDATE concern SET attendedon = ?, attendedby = ?, agency = ?, price = ?, status = ? WHERE id = ?",
+    'sssisi',
+    [$attendedon, $attendedby, $agency, $price, $status, $id]
+);
+
+flash('success', 'Concern updated successfully');
+redirect('admin.php');

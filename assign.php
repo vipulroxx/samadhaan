@@ -1,55 +1,44 @@
 <?php
-    session_start();
     include "connection.php";
-    if ((isset($_SESSION['concern-id'])) && (!empty($_POST['attendee-name'])) && (!empty($_POST['agency'])) &&  (!empty($_POST['price']))  && (!empty($_POST['status'])) && (isset($_FILES['file']['name']))) {
-        $id = $_SESSION['concern-id'];
-        $attendee_name = $_POST['attendee-name'];
-        $agency_name = $_POST['agency'];
-        $price = (int)$_POST['price'];
-        $status = $_POST['status'];
-        $mysqltime = date('Y-m-d H:i:s');
-        $id = $_SESSION['concern-id'];
-        $attendee_name = $_POST['attendee-name'];
-        $agency_name = $_POST['agency'];
-        $price = (int)$_POST['price'];
-        $status = $_POST['status'];
-        $mysqltime = date('Y-m-d H:i:s');
-        $filename = $_FILES['file']['name'];
-        $target_dir = "upload/";
-        $target_file = $target_dir.basename($_FILES["file"]["name"]);
-        $imageFileType = strtolower(pathinfo($target_file,PATHINFO_EXTENSION));
-        $extensions_arr = array("jpg","jpeg","png","gif");
-        if (in_array($imageFileType,$extensions_arr)) {
-            $image_base64 = base64_encode(file_get_contents($_FILES['file']['tmp_name']) );
-            $image = 'data:image/'.$imageFileType.';base64,'.$image_base64;
-            $update_concern = "UPDATE concern SET attendedon='$mysqltime', attendedby='$attendee_name', agency='$agency_name', price='$price', status='$status', completed='$image' WHERE id='$id'";
-            $update_result = mysqli_query($conn, $update_concern);
-            if ($update_result) {
-                header("Location: admin.php?success=Concern has been attended successfully");
-                exit();
-            }else {
-                header("Location: admin.php?error=unknown error occurred");
-                exit();
-            }
-        }
-    }else {
-        if (empty($_POST['attendee-name'])) {
-            header("Location: attend.php?error=Attendee name is required");
-            exit();
-        } else if (empty($_POST['agency'])) {
-            header("Location: attend.php?error=Agency name is required");
-            exit();
-        } else if (empty($_POST['price'])) {
-            header("Location: attend.php?error=Price is required");
-            exit();
-        } else if (empty($_FILES['file']['name'])) {
-            header("Location: attend.php?error=Confirmation photo is required");
-            exit();
-        } else if (empty($_POST['status'])){
-            header("Location: attend.php?error=Status is required");
-            exit(0);
-        } else {
-            $c = 0;
-        }
+    require_admin();
+    csrf_verify();
+
+    $id = isset($_POST['concern-id']) ? (int) $_POST['concern-id'] : 0;
+    if ($id <= 0) {
+        die("Invalid request.");
     }
-?>
+    $attendee_name = isset($_POST['attendee-name']) ? trim((string) $_POST['attendee-name']) : '';
+    $agency_name = isset($_POST['agency']) ? trim((string) $_POST['agency']) : '';
+    $price = isset($_POST['price']) ? trim((string) $_POST['price']) : '';
+    $status = isset($_POST['status']) ? (string) $_POST['status'] : '';
+
+    function back($msg)
+    {
+        global $id, $attendee_name, $agency_name, $price, $status;
+        flash('error', $msg);
+        flash('old', ['attendee-name' => $attendee_name, 'agency' => $agency_name, 'price' => $price, 'status' => $status]);
+        redirect('attend.php?concern-id=' . $id);
+    }
+
+    if ($attendee_name === '') {
+        back('Attendee name is required');
+    } elseif ($agency_name === '') {
+        back('Agency name is required');
+    } elseif ($price === '' || !ctype_digit($price)) {
+        back('Price is required and must be a whole number');
+    } elseif (!in_array($status, ['ONGOING', 'COMPLETED'], true)) {
+        back('Status is required');
+    }
+    $image = read_uploaded_image('file');
+    if ($image === null) {
+        back('A valid confirmation photo (JPG, PNG or GIF, max 5 MB) is required');
+    }
+
+    db_query(
+        "UPDATE concern SET attendedon = ?, attendedby = ?, agency = ?, price = ?, status = ?, completed = ? WHERE id = ?",
+        'sssissi',
+        [date('Y-m-d H:i:s'), $attendee_name, $agency_name, (int) $price, $status, $image, $id]
+    );
+
+    flash('success', 'Concern has been attended successfully');
+    redirect('admin.php');

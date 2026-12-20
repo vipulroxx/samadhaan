@@ -1,91 +1,72 @@
-<?php 
-	session_start(); 
-	include "connection.php";
-	ini_set('display_errors', 1);
-	ini_set('display_startup_errors', 1);
-	error_reporting(E_ALL);
-	if (isset($_POST['employeeid']) && isset($_POST['password'])
-		&& isset($_POST['name']) && isset($_POST['re_password'])) {
+<?php
+include "connection.php";
 
-		function validate($data){
-			$data = trim($data);
-			$data = stripslashes($data);
-			$data = htmlspecialchars($data);
-			$prefix = array("MR.", "MS.", "MRS.", "DR.", "MR", "MS", "MRS", "DR");
-			for ($i = 0; $i < sizeof($prefix); $i++)
-			{
-				if (substr($data, 0, strlen($prefix[$i])) == $prefix[$i]) {
-					$data = substr($data, strlen($prefix[$i]));
-				}
-			}
-			$data = trim($data);
-			$data = stripslashes($data);
-			$data = htmlspecialchars($data);
-			return $data;
-		}
+if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+    || !isset($_POST['employeeid'], $_POST['password'], $_POST['name'], $_POST['re_password'])) {
+    redirect('signup.php');
+}
+csrf_verify();
 
-		if (empty($_POST['name'])) {
-			header("Location: signup.php?error=Name is required&$user_data");
-			exit();
-		}
+// Same name normalisation as before: upper-case, strip honorific prefixes.
+function normalize_name($data)
+{
+    $data = strtoupper(trim(stripslashes($data)));
+    $prefix = array("MR.", "MS.", "MRS.", "DR.", "MR", "MS", "MRS", "DR");
+    foreach ($prefix as $p) {
+        if (substr($data, 0, strlen($p)) == $p) {
+            $data = substr($data, strlen($p));
+        }
+    }
+    return trim($data);
+}
 
-		$employeeid = validate($_POST['employeeid']);
-		$pass = validate($_POST['password']);
-		$email = $_POST['email'];
+$name = normalize_name((string) $_POST['name']);
+$employeeid = trim((string) $_POST['employeeid']);
+$email = trim(isset($_POST['email']) ? (string) $_POST['email'] : '');
+$pass = (string) $_POST['password'];
+$re_pass = (string) $_POST['re_password'];
 
-		$re_pass = validate($_POST['re_password']);
-		$name = validate(strtoupper($_POST['name']));
+function fail($msg)
+{
+    global $name, $employeeid, $email;
+    flash('error', $msg);
+    flash('old', ['name' => $name, 'employeeid' => $employeeid, 'email' => $email]);
+    redirect('signup.php');
+}
 
-		$user_data = 'employeeid='. $employeeid. '&name='. $name;
+if ($name === '') {
+    fail('Name is required');
+} elseif ($employeeid === '') {
+    fail('Employee ID is required');
+} elseif ($email === '') {
+    fail('Email is required');
+} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    fail('Please enter a valid email address');
+} elseif ($pass === '') {
+    fail('Password is required');
+} elseif (strlen($pass) < 8) {
+    fail('Password must be at least 8 characters long');
+} elseif ($re_pass === '') {
+    fail('Re Password is required');
+} elseif (!hash_equals($pass, $re_pass)) {
+    fail('The confirmation password does not match');
+}
 
-		if (empty($employeeid)) {
-			header("Location: signup.php?error=Employee ID is required&$user_data");
-			exit();
-		}
-		else if (empty($email)) {
-			header("Location: signup.php?error=Email is required&$user_data");
-			exit();
-		}
-		else if(empty($pass)){
-			header("Location: signup.php?error=Password is required&$user_data");
-			exit();
-		}
-		else if(empty($re_pass)){
-			header("Location: signup.php?error=Re Password is required&$user_data");
-			exit();
-		}
-		else if($pass !== $re_pass){
-			header("Location: signup.php?error=The confirmation password  does not match&$user_data");
-			exit();
-		}
-		else{
-			$pass = md5($pass);
-			$emailchecksql = "SELECT * FROM users WHERE email='$email'";
-			$checkemployeeid = "SELECT * FROM idtable WHERE employee_id='$employeeid' AND name='$name'";
-			$result2 = mysqli_query($conn, $emailchecksql);
-			$result3 = mysqli_query($conn, $checkemployeeid);
-			if (mysqli_num_rows($result2) > 0) {
-				header("Location: signup.php?error=The email is already taken, try another&$user_data");
-				exit();
-			}else if (mysqli_num_rows($result3) != 1) {
-				header("Location: signup.php?error=Incorrect Employee ID or Name or Both&$user_data");
-				exit();
-			}else {
-			$sql2 = "INSERT INTO users(employee_id, email, password, name, user_name) 
-			         VALUES('$employeeid', '$email', '$pass', '$name', '$employeeid')";
-			$result2 = mysqli_query($conn, $sql2);
-			if ($result2) {
-				header("Location: signup.php?success=Your account has been created successfully");
-				exit();
-			}else {
-					header("Location: signup.php?error=Unknown error occurred&$user_data");
-					exit();
-			}
-			}
-		}
-		
-	}else{
-		header("Location: signup.php");
-		exit();
-	}
-?>
+$res = db_query("SELECT id FROM users WHERE email = ? OR employee_id = ? LIMIT 1", 'ss', [$email, $employeeid]);
+if (mysqli_num_rows($res) > 0) {
+    fail('An account already exists for this email or Employee ID');
+}
+
+$res = db_query("SELECT 1 FROM idtable WHERE employee_id = ? AND name = ?", 'ss', [$employeeid, $name]);
+if (mysqli_num_rows($res) != 1) {
+    fail('Incorrect Employee ID or Name or Both');
+}
+
+db_query(
+    "INSERT INTO users (employee_id, email, password, name, user_name) VALUES (?, ?, ?, ?, ?)",
+    'sssss',
+    [$employeeid, $email, password_hash($pass, PASSWORD_DEFAULT), $name, $employeeid]
+);
+
+flash('success', 'Your account has been created successfully');
+redirect('signup.php');

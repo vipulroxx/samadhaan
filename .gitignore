@@ -1,0 +1,4 @@
+config.local.php
+.env
+upload/
+.DS_Store

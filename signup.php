@@ -1,3 +1,4 @@
+<?php include "connection.php"; $error = get_flash('error'); $success = get_flash('success'); $old = get_flash('old', []); ?>
 <!DOCTYPE html>
 <html>
     <head>
@@ -24,49 +25,32 @@
     <body>
         <form action="signup-check.php" method="POST">
             <h2>SIGN UP</h2>
-            <?php if (isset($_GET['error'])) { ?>
-                <p class="error"><?php echo $_GET['error']; ?></p>
+            <?php echo csrf_field(); ?>
+            <?php if ($error) { ?>
+                <p class="error"><?php echo e($error); ?></p>
             <?php } ?>
 
-            <?php if (isset($_GET['success'])) { ?>
-                <p class="success"><?php echo $_GET['success']; ?></p>
+            <?php if ($success) { ?>
+                <p class="success"><?php echo e($success); ?></p>
             <?php } ?>
 
             <label>Name</label>
-            <?php if (isset($_GET['name'])) { ?>
-                <input type="text" 
-                        name="name" 
-                        placeholder="Full Name"
-                        value="<?php echo $_GET['name']; ?>"><br>
-            <?php }else{ ?>
-                <input type="text" 
-                        name="name" 
-                        placeholder="Full Name"><br>
-            <?php }?>
+            <input type="text" 
+                    name="name" 
+                    placeholder="Full Name"
+                    value="<?php echo e(isset($old['name']) ? $old['name'] : ''); ?>"><br>
 
             <label>Employee ID</label>
-            <?php if (isset($_GET['employeeid'])) { ?>
-                <input type="text" 
-                        name="employeeid" 
-                        placeholder="Employee ID"
-                        value="<?php echo $_GET['employeeid']; ?>"><br>
-            <?php }else{ ?>
-                <input type="text" 
-                        name="employeeid" 
-                        placeholder="Employee ID"><br>
-            <?php }?>
+            <input type="text" 
+                    name="employeeid" 
+                    placeholder="Employee ID"
+                    value="<?php echo e(isset($old['employeeid']) ? $old['employeeid'] : ''); ?>"><br>
 
             <label>Email</label>
-            <?php if (isset($_GET['email'])) { ?>
-                <input type="text" 
-                        name="email" 
-                        placeholder="Email Address"
-                        value="<?php echo $_GET['email']; ?>"><br>
-            <?php }else{ ?>
-                <input type="text" 
-                        name="email" 
-                        placeholder="Email Address"><br>
-            <?php }?>
+            <input type="email" 
+                    name="email" 
+                    placeholder="Email Address"
+                    value="<?php echo e(isset($old['email']) ? $old['email'] : ''); ?>"><br>
             
             <label>Password</label>
             <input type="password" 

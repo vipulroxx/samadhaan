@@ -1,3 +1,4 @@
+<?php include "connection.php"; $error = get_flash('error'); ?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -24,8 +25,9 @@
 <body>
      <form action="login.php" method="post">
      	<h2>LOGIN</h2>
-     	<?php if (isset($_GET['error'])) { ?>
-     		<p class="error"><?php echo $_GET['error']; ?></p>
+     	<?php echo csrf_field(); ?>
+     	<?php if ($error) { ?>
+     		<p class="error"><?php echo e($error); ?></p>
      	<?php } ?>
      	<label>Employee ID</label>
      	<input type="text" name="employeeid" placeholder="Employee ID"><br>

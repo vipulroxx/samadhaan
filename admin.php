@@ -1,12 +1,7 @@
 <?php 
-    session_start();
     include "connection.php";
-
-    // Check if the admin is logged in
-    if (!isset($_SESSION['employee_id']) || $_SESSION['employee_id'] !== 'EMP99999') {
-        header("Location: index.php");
-        exit();
-    }
+    require_admin();
+    $success = get_flash('success');
 ?>
 <!DOCTYPE html>
 <html>
@@ -35,13 +30,7 @@
     <body>
         <?php
             // Fetch all concerns from the database
-            $admin_query = "SELECT * FROM concern";
-            $result = mysqli_query($conn, $admin_query);
-
-            // Check if the query executed successfully
-            if (!$result) {
-                die("Query failed: " . mysqli_error($conn));
-            }
+            $result = db_query("SELECT * FROM concern ORDER BY issuedon DESC");
 
             // Check if there are any concerns
             if (mysqli_num_rows($result) === 0) {
@@ -49,9 +38,10 @@
             }
         ?>
         <div id="greeting">
-            <h1>Hello, <?php echo isset($_SESSION['name']) ? $_SESSION['name'] : "Admin"; ?>!</h1>
+            <h1>Hello, <?php echo isset($_SESSION['name']) ? e($_SESSION['name']) : "Admin"; ?>!</h1>
             <a href="logout.php">Logout</a>
         </div><br>
+        <?php if ($success) { ?><p class="success"><?php echo e($success); ?></p><?php } ?>
         <input type="text" id="search-input" onkeydown="filter()" placeholder="Search for something.." title="Type in a query">
         <div class="concern-table">
             <table id="concern-table"> 
@@ -69,17 +59,17 @@
                 </tr>
                 <?php while ($row = mysqli_fetch_assoc($result)) { ?>
                 <tr>
-                    <td><?php echo isset($row['name']) && !empty($row['name']) ? strtoupper($row['name']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['concernid']) && !empty($row['concernid']) ? strtoupper($row['concernid']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['category']) && !empty($row['category']) ? strtoupper($row['category']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['issuedon']) && !empty($row['issuedon']) ? $row['issuedon'] : "Unknown"; ?></td>
-                    <td><?php echo isset($row['attendedon']) && !empty($row['attendedon']) ? $row['attendedon'] : "Unknown"; ?></td>
-                    <td><?php echo isset($row['attendedby']) && !empty($row['attendedby']) ? strtoupper($row['attendedby']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['agency']) && !empty($row['agency']) ? strtoupper($row['agency']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['price']) && !empty($row['price']) ? $row['price'] : "Unknown"; ?></td>
+                    <td><?php echo isset($row['name']) && !empty($row['name']) ? e(strtoupper($row['name'])) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['concernid']) && !empty($row['concernid']) ? e(strtoupper($row['concernid'])) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['category']) && !empty($row['category']) ? e(strtoupper($row['category'])) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['issuedon']) && !empty($row['issuedon']) ? e($row['issuedon']) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['attendedon']) && !empty($row['attendedon']) ? e($row['attendedon']) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['attendedby']) && !empty($row['attendedby']) ? e(strtoupper($row['attendedby'])) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['agency']) && !empty($row['agency']) ? e(strtoupper($row['agency'])) : "Unknown"; ?></td>
+                    <td><?php echo isset($row['price']) && !empty($row['price']) ? e($row['price']) : "Unknown"; ?></td>
                     <td>
-                        <form action="concern.php" method="POST">
-                            <input type="hidden" name="concern-id" value="<?php echo $row['id']; ?>">
+                        <form action="concern.php" method="GET">
+                            <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
                             <input type="submit" value="View">
                         </form>
                     </td>
@@ -93,7 +83,7 @@
                                 echo "color: black; background: linear-gradient(to bottom,#ffcccb,#ffcccb 50%,#ff726f 50%,#ff726f);";
                         ?>
                     ">
-                        <b><?php echo isset($row['status']) && !empty($row['status']) ? $row['status'] : "Unknown"; ?></b>
+                        <b><?php echo isset($row['status']) && !empty($row['status']) ? e($row['status']) : "Unknown"; ?></b>
                     </td>
                 </tr>
                 <?php } ?>

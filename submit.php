@@ -1,46 +1,58 @@
 <?php
-    session_start();
     include "connection.php";
-    $housetype = $_POST['house-type'];
-    $housenumber = $_POST['house-number'];
-    $houseid = $housetype.$housenumber;
-    $category = $_POST['category'];
-    $concern = htmlspecialchars($_POST['concern']);
-    $userid = $_SESSION['id'];
+    require_login();
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        redirect('home.php');
+    }
+    csrf_verify();
+
+    $housetype   = isset($_POST['house-type']) ? strtoupper(trim((string) $_POST['house-type'])) : '';
+    $housenumber = isset($_POST['house-number']) ? strtoupper(trim((string) $_POST['house-number'])) : '';
+    $category    = isset($_POST['category']) ? strtolower(trim((string) $_POST['category'])) : '';
+    $concern     = isset($_POST['concern']) ? trim((string) $_POST['concern']) : '';
+
+    $categories = ['civil', 'electrical', 'plumbing', 'housekeeping', 'others'];
+
+    if (!preg_match('/^[A-Z]{1,5}$/', $housetype) || !preg_match('/^[0-9A-Z]{1,6}$/', $housenumber)) {
+        flash('error', 'Please select a valid house type and number');
+        redirect('home.php');
+    }
+    if (!in_array($category, $categories, true)) {
+        flash('error', 'Please select a category');
+        redirect('home.php');
+    }
+    if ($concern === '' || (function_exists('mb_strlen') ? mb_strlen($concern, 'UTF-8') : strlen($concern)) > 2000) {
+        flash('error', 'Please explain your concern (max 2000 characters)');
+        redirect('home.php');
+    }
+    $image = read_uploaded_image('file');
+    if ($image === null) {
+        flash('error', 'Please upload a valid photo (JPG, PNG or GIF, max 5 MB)');
+        redirect('home.php');
+    }
+
+    $houseid = $housetype . $housenumber;
+    $userid = (int) $_SESSION['id'];
     $name = $_SESSION['name'];
     $issuedon = date('Y-m-d H:i:s');
-    $filename = $_FILES['file']['name'];
-    $target_dir = "upload/";
-    $concern_id = ($issuedon.$userid);
-    $concern_id = str_replace(":", "", $concern_id);
-    $concern_id = str_replace("-", "", $concern_id);
-    $concern_id = str_replace(" ", "", $concern_id);
-    $target_file = $target_dir . basename($_FILES["file"]["name"]);
-    $imageFileType = strtolower(pathinfo($target_file,PATHINFO_EXTENSION));
-    $extensions_arr = array("jpg","jpeg","png","gif");
-    if (in_array($imageFileType,$extensions_arr)) {
-        $image_base64 = base64_encode(file_get_contents($_FILES['file']['tmp_name']) );
-        $image = 'data:image/'.$imageFileType.';base64,'.$image_base64;
-        if (isset($category) && ($_POST['house-type'] != "Type") && ($_POST['house-number'] != "Number") && isset($concern) && isset($image)) {
-            $query = "INSERT INTO concern(userid, concernid, name, houseid, category, concern, issuedon, image, status) VALUES('$userid', '$concern_id', '$name', '$houseid', '$category', '$concern', '$issuedon', '$image', 'NOT STARTED')";
-            $result = mysqli_query($conn, $query);
-            if (!$result) {
-                header("Location: home.php?error=unknown error occurred");
-                exit();
-            }
-        } 
-    }
+    $concern_id = date('YmdHis') . $userid;
+
+    db_query(
+        "INSERT INTO concern (userid, concernid, name, houseid, category, concern, issuedon, image, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NOT STARTED')",
+        'isssssss',
+        [$userid, $concern_id, $name, $houseid, $category, $concern, $issuedon, $image]
+    );
 ?>
 <!DOCTYPE html>
 <html>
     <head>
         <title>Samadhaan</title>
         <link rel="stylesheet" type="text/css" href="style.css">
-        <link rel="icon" href="./favicon.ico" type="image/ico">
     </head>
     <body>
         <div id="greeting">
-            <h1 style="font-size:30px;">Hello, <?php echo $_SESSION['name']; ?>!</h1>
+            <h1 style="font-size:30px;">Hello, <?php echo e($_SESSION['name']); ?>!</h1>
             <a style="position:absolute; right: 7%;"href="past.php">My Concerns</a>
             <a style="position:absolute; right: 0px;"href="logout.php">Logout</a>
         </div>
@@ -48,13 +60,13 @@
             <h2>Your concern has been submitted!</h2>
             <p style="text-align:center"><b><u>CONCERN DETAILS</u></b></p>
             <label>HOUSE</label>
-            <?php echo strtoupper($houseid) ?><br><br>
+            <?php echo e($houseid) ?><br><br>
             <label>CONCERN ID</label>
-            <?php echo ($concern_id) ?><br><br>
+            <?php echo e($concern_id) ?><br><br>
             <label>CATEGORY</label>
-            <?php echo strtoupper($category) ?><br><br>
+            <?php echo e(strtoupper($category)) ?><br><br>
             <label>CONCERN</label>
-            <?php echo $concern ?><br>
+            <?php echo nl2br(e($concern)) ?><br>
             <a style="text-decoration: none; color: #1690A7; float:left; margin-left: 24%; margin-top: 40px;" href="home.php">SUBMIT ANOTHER CONCERN</a>
         </form>
     </body>

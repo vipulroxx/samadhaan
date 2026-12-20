@@ -1,28 +1,19 @@
 <?php
-session_start();
 include "connection.php";
+require_admin();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['concern-id'])) {
-    $id = $_POST['concern-id'];
-} elseif (isset($_GET['concern-id'])) {
-    $id = $_GET['concern-id'];
-} else {
+$id = isset($_GET['concern-id']) ? (int) $_GET['concern-id'] : (isset($_POST['concern-id']) ? (int) $_POST['concern-id'] : 0);
+if ($id <= 0) {
     die("Invalid request. Concern ID not provided.");
 }
 
-// Fetch the concern details from the database
-$concern_query = "SELECT * FROM concern WHERE id='$id'";
-$concern_result = mysqli_query($conn, $concern_query);
-
-if (!$concern_result) {
-    die("Query failed: " . mysqli_error($conn));
-}
-
-$row = mysqli_fetch_assoc($concern_result);
-
+$row = mysqli_fetch_assoc(db_query("SELECT * FROM concern WHERE id = ?", 'i', [$id]));
 if (!$row) {
-    die("No data found for concern ID: $id");
+    http_response_code(404);
+    die("Concern not found.");
 }
+$success = get_flash('success');
+$error = get_flash('error');
 ?>
 <!DOCTYPE html>
 <html>
@@ -49,32 +40,37 @@ if (!$row) {
     </head>
     <body>
         <div id="greeting">
-            <h1>Hello, <?php echo isset($_SESSION['name']) ? $_SESSION['name'] : "Admin"; ?>!</h1>
+            <h1>Hello, <?php echo isset($_SESSION['name']) ? e($_SESSION['name']) : "Admin"; ?>!</h1>
             <a href="logout.php">Logout</a>
             <a href="admin.php">Home</a>
         </div>
         <div class="concern-container" style="width:80%;">
-            <?php echo "<h2>Concern of ".strtoupper($row['name'])."</h2>"?>
+            <h2>Concern of <?php echo e(strtoupper($row['name'])); ?></h2>
+            <?php if ($success) { ?><p class="success"><?php echo e($success); ?></p><?php } ?>
+            <?php if ($error) { ?><p class="error"><?php echo e($error); ?></p><?php } ?>
             <form action="update_concern.php" method="POST">
-                <input type="hidden" name="concern-id" value="<?php echo $row['id']; ?>">
-                <h4>CATEGORY: <u><?php echo strtoupper($row['category']); ?></u></h4>
-                <h4>CONCERN ID: <u><?php echo strtoupper($row['concernid']); ?></u></h4>
-                <h4>ISSUED ON: <u><?php echo $row['issuedon']; ?></u></h4>
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
+                <h4>CATEGORY: <u><?php echo e(strtoupper($row['category'])); ?></u></h4>
+                <h4>CONCERN ID: <u><?php echo e(strtoupper($row['concernid'])); ?></u></h4>
+                <h4>HOUSE: <u><?php echo e(strtoupper($row['houseid'])); ?></u></h4>
+                <h4>ISSUED ON: <u><?php echo e($row['issuedon']); ?></u></h4>
+                <h4>CONCERN: <?php echo nl2br(e($row['concern'])); ?></h4>
                 <h4>
                     ATTENDED ON: 
-                    <input type="text" name="attendedon" value="<?php echo isset($row['attendedon']) ? $row['attendedon'] : "Unknown"; ?>" placeholder="YYYY-MM-DD HH:MM:SS">
+                    <input type="text" name="attendedon" value="<?php echo e($row['attendedon']); ?>" placeholder="YYYY-MM-DD HH:MM:SS">
                 </h4>
                 <h4>
                     ATTENDED BY: 
-                    <input type="text" name="attendedby" value="<?php echo isset($row['attendedby']) ? strtoupper($row['attendedby']) : "Unknown"; ?>" placeholder="Attended By">
+                    <input type="text" name="attendedby" value="<?php echo e(strtoupper((string) $row['attendedby'])); ?>" placeholder="Attended By">
                 </h4>
                 <h4>
                     AGENCY: 
-                    <input type="text" name="agency" value="<?php echo isset($row['agency']) ? strtoupper($row['agency']) : "Unknown"; ?>" placeholder="Agency">
+                    <input type="text" name="agency" value="<?php echo e(strtoupper((string) $row['agency'])); ?>" placeholder="Agency">
                 </h4>
                 <h4>
                     PRICE: 
-                    <input type="number" name="price" value="<?php echo isset($row['price']) ? $row['price'] : ""; ?>" placeholder="Price">
+                    <input type="number" name="price" min="0" value="<?php echo e($row['price']); ?>" placeholder="Price">
                 </h4>
                 <h4>
                     STATUS: 
@@ -86,13 +82,15 @@ if (!$row) {
                 </h4>
                 <button type="submit">Update</button>
             </form>
+            <?php if (safe_image_src($row['image']) !== '') { ?>
             <figure>
-                <img src='<?php echo $row['image']; ?>' >
+                <img src="<?php echo safe_image_src($row['image']); ?>">
                 <figcaption><b>BEFORE</b></figcaption>
             </figure>
-            <?php if (isset($row['completed'])) { ?>
+            <?php } ?>
+            <?php if (safe_image_src($row['completed']) !== '') { ?>
             <figure>
-                <img src='<?php echo $row['completed']; ?>' >
+                <img src="<?php echo safe_image_src($row['completed']); ?>">
                 <figcaption><b>AFTER</b></figcaption>
             </figure><br>
             <?php } ?>

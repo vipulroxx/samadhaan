@@ -1,6 +1,11 @@
 <?php
-    session_start();
     include "connection.php";
+    require_admin();
+    $id = isset($_GET['concern-id']) ? (int) $_GET['concern-id'] : 0;
+    $row = $id > 0 ? mysqli_fetch_assoc(db_query("SELECT id FROM concern WHERE id = ?", 'i', [$id])) : null;
+    $error = get_flash('error');
+    $old = get_flash('old', []);
+    function old($k) { global $old; return isset($old[$k]) ? e($old[$k]) : ''; }
 ?>
 <html>
     <head>
@@ -25,72 +30,46 @@
         <meta name="theme-color" content="#ffffff">
     </head>
     <body>
-        <?php
-              if (isset($_SESSION['concern-id'])) {
-                  $id = $_SESSION['concern-id'];
-                  $_SESSION['concern-id'] = $id;
-                  $concern_query = "SELECT * FROM concern WHERE id='$id'";
-                  $concern_result = mysqli_query($conn, $concern_query);
-                  $row = mysqli_fetch_assoc($concern_result);
-        ?>
+        <?php if ($row) { ?>
         <div id="greeting">
-            <h1>Hello, <?php echo $_SESSION['name']; ?>!</h1>
+            <h1>Hello, <?php echo e($_SESSION['name']); ?>!</h1>
             <a href="logout.php">Logout</a>
             <a href="admin.php">Home</a>
         </div>
         <form class="attend-form" action="assign.php" method="POST" enctype="multipart/form-data">
-            <?php if (isset($_GET['error'])) { ?>
-                <p class="error"><?php echo $_GET['error']; ?></p>
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
+            <?php if ($error) { ?>
+                <p class="error"><?php echo e($error); ?></p>
             <?php } ?>
 
             <label>ATTENDEE NAME</label>
-            <?php if (isset($_GET['attendee-name'])) { ?>
-                <input type="text" name="attendee-name"
-                value="<?php echo $_GET['attendee-name']; ?>"><br>>
-            <?php } else { ?>
-                <input type="text" 
-                        name="attendee-name"><br>
-            <?php }?>
+            <input type="text" name="attendee-name" value="<?php echo old('attendee-name'); ?>"><br>
 
             <label>AGENCY NAME</label>
-            <?php if (isset($_GET['agency'])) { ?>
-                <input type="text" name="agency"
-                value="<?php echo $_GET['agency']; ?>"><br>>
-            <?php } else { ?>
-                <input type="text" 
-                        name="agency"><br>
-            <?php }?>
+            <input type="text" name="agency" value="<?php echo old('agency'); ?>"><br>
 
             <label>TOTAL PRICE</label>
-            <?php if (isset($_GET['price'])) { ?>
-                <input type="text" name="price"
-                value="<?php echo $_GET['price']; ?>"><br>>
-            <?php } else { ?>
-                <input type="text" 
-                        name="price"><br>
-            <?php }?>
+            <input type="number" min="0" name="price" value="<?php echo old('price'); ?>"><br>
 
             <label>UPLOAD SIGNATURE</label>
-            <?php if (isset($_FILES['file']['name'])) { ?>
-                <input type="file" name="file"
-                value="<?php echo $_FILES['file']['name']; ?>"><br>>
-            <?php } else { ?>
-                <input type="file" 
-                        name="file"><br>
-            <?php }?>
+            <input type="file" name="file"><br>
 
             <div class="controls">
                 <label>STATUS</label>
                 <label style="color:black;" class="radio">
-                    <input type="radio" name="status" <?php if (isset($_GET['status']) && $_GET['status']=="ONGOING") echo "ONGOING";?> value="ONGOING">
+                    <input type="radio" name="status" <?php if (isset($old['status']) && $old['status']=="ONGOING") echo "checked";?> value="ONGOING">
                     ONGOING
                 </label>
                 <label style="color:black;" class="radio">
-                    <input type="radio" name="status" <?php if (isset($_GET['status']) && $_GET['status']=="COMPLETED") echo "COMPLETED";?> value="COMPLETED">
+                    <input type="radio" name="status" <?php if (isset($old['status']) && $old['status']=="COMPLETED") echo "checked";?> value="COMPLETED">
                     COMPLETED
                 </label>
             </div>
             <input class="attend-submit" type="submit" value="Submit">
+        </form>
+        <?php } else { ?>
+        <p>Concern not found.</p>
+        <?php } ?>
     </body>
-    <?php } ?>
 </html>

@@ -1,6 +1,7 @@
 <?php 
-    session_start();
     include "connection.php";
+    require_login();
+    $result = db_query("SELECT * FROM concern WHERE userid = ? ORDER BY issuedon DESC", 'i', [(int) $_SESSION['id']]);
 ?>
 <!DOCTYPE html>
     <html>
@@ -28,14 +29,8 @@
             
         </head>
         <body>
-            <?php
-		$employeeid = $_SESSION['employee_id'];
-		$name = $_SESSION['name'];
-		$admin_query = "SELECT * FROM concern WHERE name='$name'";
-                $result = mysqli_query($conn, $admin_query);
-            ?>
             <div id="greeting">
-                <h1>Hello, <?php echo $_SESSION['name']; ?>!</h1>
+                <h1>Hello, <?php echo e($_SESSION['name']); ?>!</h1>
                 <a href="logout.php">Logout</a>
 		<a href="home.php">Home</a>
             </div><br>
@@ -56,17 +51,17 @@
                     </tr>
                     <?php while($row=mysqli_fetch_assoc($result)) { ?>
                     <tr>
-                        <td><?php echo strtoupper($row['name']) ?></td>
-                        <td><?php echo strtoupper($row['concernid']) ?></td>
-                        <td><?php echo strtoupper($row['category']) ?></td>
-                        <td ><?php echo $row['issuedon'] ?></td>
-                        <td><?php echo $row['attendedon'] ?></td>
-                        <td ><?php echo strtoupper($row['attendedby']) ?></td>
-                        <td><?php echo strtoupper($row['agency']) ?></td>
-                        <td ><?php echo $row['price'] ?></td>
+                        <td><?php echo e(strtoupper((string) $row['name'])) ?></td>
+                        <td><?php echo e(strtoupper((string) $row['concernid'])) ?></td>
+                        <td><?php echo e(strtoupper((string) $row['category'])) ?></td>
+                        <td ><?php echo e($row['issuedon']) ?></td>
+                        <td><?php echo e($row['attendedon']) ?></td>
+                        <td ><?php echo e(strtoupper((string) $row['attendedby'])) ?></td>
+                        <td><?php echo e(strtoupper((string) $row['agency'])) ?></td>
+                        <td ><?php echo e($row['price']) ?></td>
                         <td>
-                            <form action="concernuser.php" type="POST">
-                                <input type="hidden" name="concern-id" value="<?php echo $row['id']?>">
+                            <form action="concernuser.php" method="POST">
+                                <input type="hidden" name="concern-id" value="<?php echo (int) $row['id'] ?>">
                                 <input type="submit" value="View">
                             </form>
                         </td>
@@ -83,7 +78,7 @@
                                 if ($row['status'] == "NOT STARTED")
                                     echo "color: black; background: linear-gradient(to bottom,#ffcccb,#ffcccb 50%,#ff726f 50%,#ff726f);"
                             ?>
-                            "><b><?php echo $row['status'] ?></b></td>
+                            "><b><?php echo e($row['status']) ?></b></td>
                     </tr>
                     <?php } ?>
                 </table>

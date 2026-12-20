@@ -1,0 +1,8 @@
+{
+    "name": "samadhaan/samadhaan",
+    "description": "Samadhaan complaint management",
+    "require": {
+        "php": ">=7.3",
+        "ext-mysqli": "*"
+    }
+}
