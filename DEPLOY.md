@@ -81,14 +81,21 @@ Push to `main`, or run it by hand: GitHub → **Actions → Deploy → Run workf
    overwrites it. To change a value, change the secret and re-run the deploy,
 4. uploads the site to `/htdocs/` over encrypted FTP (FTPS) with `lftp`.
 
-The site is small (under 300 kB), so every deploy uploads every file, replacing each one in place; a
-run takes about a minute. The server is made to match the repository: a file deleted from the repository,
-or put on the server by hand, is deleted from `/htdocs/` on the next deploy. Only InfinityFree's own
-placeholder files (`index2.html`, `files for your website should be uploaded here!`) are kept. So never
-add or edit files on the server directly; change them in the repository and push.
+Only files that changed since the last successful deploy are uploaded, so a normal deploy takes
+seconds. The list of what is live (file names and SHA-256 hashes) is kept on the server in
+`.deploy-manifest`, which `.htaccess` hides from visitors, and is updated only when every file went
+through. If a deploy fails halfway, re-run it and it finishes the job. A file deleted from the
+repository is deleted from the server; files put on the server by hand are left alone, but never edit
+the site there: change the repository and push.
 
-`lftp` is used rather than the popular SamKirkland/FTP-Deploy-Action because InfinityFree's FTPS server
-drops file transfers that don't reuse the encrypted session (`ECONNRESET`), which that action can't do.
+The upload is `.github/scripts/ftp-deploy.sh` (using `lftp`), written for InfinityFree's FTP server:
+
+- it aborts a transfer now and then (`451`), so each file is retried on its own;
+- an aborted upload stays behind as a 0-byte file that can't be overwritten (`553`), so a retry deletes
+  it first;
+- it rewrites uploaded PNG images (losslessly, stripping metadata), so file sizes on the server can't
+  confirm an upload; that is why the hash list is kept;
+- the popular SamKirkland/FTP-Deploy-Action fails against it with `ECONNRESET`.
 
 Not uploaded: `.git*`, `.github/`, `migrations/`, `table.sql`, `config.local.php.example`,
 `composer.json`, `LICENSE`, `DEPLOY.md`.
@@ -111,7 +118,9 @@ Once SSL is active for the domain in the InfinityFree client area (**SSL Certifi
 
 - **Login failed / 530 in the upload step:** `FTP_USERNAME` or `FTP_PASSWORD` is wrong. The FTP password is
   the hosting account password, not the InfinityFree client-area login.
-- **Timeout or "too many connections":** InfinityFree limits FTP connections. `lftp` retries dropped
-  transfers by itself; if the job still fails, re-run it (Actions → the failed run → **Re-run jobs**).
+- **"Could not upload ...":** InfinityFree's FTP server dropped the file five times in a row. Re-run the
+  job (Actions → the failed run → **Re-run jobs**); it uploads only what is still missing.
+- **To see the FTP conversation:** set the repository variable `LFTP_DEBUG` to `1` and re-run; delete
+  the variable afterwards.
 - **Site shows "Something went wrong" after a deploy:** check the `DB_*` secrets against
   **MySQL Databases**, then re-run the deploy.

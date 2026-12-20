@@ -81,9 +81,8 @@ jobs:
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
-      # lftp, not SamKirkland/FTP-Deploy-Action: InfinityFree's FTPS server resets data connections
-      # that don't reuse the control connection's TLS session (ECONNRESET), which lftp does, and lftp
-      # retries dropped transfers. The site is small, so every file is uploaded on each deploy.
+      # Uses lftp, not SamKirkland/FTP-Deploy-Action, whose FTP client InfinityFree's FTPS server
+      # resets (ECONNRESET). Uploads only changed files, each retried; see the script for details.
       - name: Upload to InfinityFree
         env:
           FTP_SERVER: ${{ vars.FTP_SERVER || 'ftpupload.net' }}
@@ -92,19 +91,4 @@ jobs:
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           # Set the repository variable LFTP_DEBUG to 1 to log the FTP conversation (lftp masks the password).
           LFTP_DEBUG: ${{ vars.LFTP_DEBUG }}
-        run: |
-          dir="${FTP_SERVER_DIR%/}"   # a trailing slash would make lftp create $dir/_site
-          cat > /tmp/deploy.lftp <<EOF
-          ${LFTP_DEBUG:+debug -t 3}
-          set cmd:fail-exit yes
-          set ftp:ssl-force yes
-          set ftp:ssl-protect-data yes
-          set ssl:verify-certificate yes
-          set ftp:passive-mode yes
-          set net:timeout 20
-          set net:max-retries 8
-          set net:reconnect-interval-base 3
-          open --env-password -u "$FTP_USERNAME" "ftp://$FTP_SERVER"
-          mirror --reverse --delete --overwrite --verbose --no-perms --parallel=1 -x '^files for your website' -x '^index2\.html$' _site "$dir"
-          EOF
-          lftp -f /tmp/deploy.lftp
+        run: bash .github/scripts/ftp-deploy.sh _site
