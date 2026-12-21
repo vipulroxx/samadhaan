@@ -1,10 +1,9 @@
 # Free hosting and automatic deploys
 
 Samadhaan runs on [InfinityFree](https://www.infinityfree.com) (free PHP + Apache + MySQL, no payment card)
-in the hosting account whose main domain is <http://ameer-kisaan.42web.io>; its files are in `/htdocs/`.
-The old address, `samadhaansindri.42web.io`, is no longer attached to any hosting account. To use it
-again, add it under the account's **Domains** and point the deploy at its folder by setting the repository
-variable `FTP_SERVER_DIR` (e.g. `/samadhaansindri.42web.io/htdocs/`).
+at <http://samadhaansindri.42web.io>. It is an added domain on the hosting account, so its files are in
+`/samadhaansindri.42web.io/htdocs/`, which the deploy uses through the repository variable
+`FTP_SERVER_DIR`. The account's main folder, `/htdocs/`, belongs to another domain and is not touched.
 
 Every push to `main` uploads the site there automatically
 through `.github/workflows/deploy.yml`, the same way Ameer Kisaan redeploys on every push. Files never
@@ -79,7 +78,7 @@ Push to `main`, or run it by hand: GitHub → **Actions → Deploy → Run workf
 2. stops with a clear message if a secret is missing or the database is behind the code (see below),
 3. writes `config.local.php` from the secrets. Never edit it on the server, because the next deploy
    overwrites it. To change a value, change the secret and re-run the deploy,
-4. uploads the site to `/htdocs/` over encrypted FTP (FTPS) with `lftp`.
+4. uploads the site to `FTP_SERVER_DIR` over encrypted FTP (FTPS) with `lftp`.
 
 Only files that changed since the last successful deploy are uploaded, so a normal deploy takes
 seconds. The list of what is live (file names and SHA-256 hashes) is kept on the server in
