@@ -2,9 +2,25 @@
 include "connection.php";
 require_admin();
 include "lib/ui.php";
+include "lib/people.php";
 $success = get_flash('success');
 $error = get_flash('error');
 $rows = ui_concerns();
+$societies = societies();
+$of = user_societies();
+$pick = isset($_GET['society']) && $_GET['society'] !== '' ? (int) $_GET['society'] : null;
+$bySociety = [];
+foreach ($rows as $r) {
+    $sid = isset($of[(int) $r['userid']]) ? $of[(int) $r['userid']] : 0;
+    $label = isset($societies[$sid]) ? $societies[$sid]['name'] : t('No society yet');
+    $bySociety[$label] = (isset($bySociety[$label]) ? $bySociety[$label] : 0) + 1;
+}
+arsort($bySociety);
+if ($pick !== null) {
+    $rows = array_values(array_filter($rows, function ($r) use ($of, $pick) {
+        return (isset($of[(int) $r['userid']]) ? $of[(int) $r['userid']] : 0) === $pick;
+    }));
+}
 $counts = status_counts($rows);
 $total = count($rows);
 
@@ -83,6 +99,14 @@ notice_box($error, 'error');
     <?php if ($rows) { ?><p class="hero-key"><span><i class="k-gold"></i><?php echo te('Solved'); ?></span><span><i class="k-pink"></i><?php echo te('Still open'); ?></span></p><?php } ?>
 </section>
 
+<form class="card move-people" method="GET" action="admin.php">
+    <label><?php echo te('Society'); ?><select name="society"><option value=""><?php echo te('Every society'); ?></option>
+        <?php foreach ($societies as $s) { ?><option value="<?php echo (int) $s['id']; ?>" <?php echo $pick === (int) $s['id'] ? 'selected' : ''; ?>><?php echo e($s['name']); ?></option><?php } ?>
+        <?php if ($pick === 0) { ?><option value="0" selected><?php echo te('No society yet'); ?></option><?php } ?></select></label>
+    <button class="btn btn-main"><?php echo te('Show'); ?></button>
+    <a class="btn" href="people.php"><?php echo icon('users') . te('People and societies'); ?></a>
+</form>
+
 <div class="stats stats-5">
     <?php foreach ($counts as $k => $n) { ?>
     <button type="button" class="card stat glow s-<?php echo $k; ?>" data-pick="<?php echo $k; ?>" aria-pressed="false"><b data-num="<?php echo $n; ?>"><?php echo $n; ?></b><span><?php echo e(status_label($k)); ?></span></button>
@@ -107,6 +131,7 @@ notice_box($error, 'error');
             <?php foreach ($months as $m) { ?><tr><td><?php echo e($m['label']); ?></td><td><?php echo $m['in']; ?></td><td><?php echo $m['out']; ?></td></tr><?php } ?></table></details>
     </section>
     <section class="card"><h2><?php echo te('By category'); ?></h2><?php bars($catNames); ?></section>
+    <?php if ($pick === null && count($societies) > 1) { ?><section class="card"><h2><?php echo te('By society'); ?></h2><?php bars($bySociety); ?></section><?php } ?>
     <section class="card"><h2><?php echo te('By house type'); ?></h2><?php bars(array_slice($byBlock, 0, 6, true)); ?></section>
     <?php if ($byAgency) { ?><section class="card"><h2><?php echo te('Cost by agency'); ?></h2><?php bars(array_slice($byAgency, 0, 6, true), 'rupees'); ?></section><?php } ?>
 </div>

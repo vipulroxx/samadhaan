@@ -317,3 +317,8 @@ dialog::backdrop { background: rgba(58, 13, 40, .45); backdrop-filter: blur(6px)
 @media (max-width: 370px) { .top { gap: 4px; } .top-actions { gap: 4px; } .icon-btn { min-width: 40px; padding: 0 8px; } .search-open { padding: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .js .reveal { opacity: 1; transform: none; } }
 @media print { .side, .top, .bottom, .aurora, .helper-open, .toasts, .no-print, .back { display: none !important; } .shell { display: block; } .card { box-shadow: none; break-inside: avoid; } .reveal { opacity: 1 !important; transform: none !important; } body { background: #fff; } }
+
+/* People and societies */
+.facts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.move-people { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; } .move-people label { flex: 1 1 220px; }
+input.tick { width: 22px; height: 22px; min-height: 22px; padding: 0; accent-color: var(--pink); }

@@ -1,24 +1,12 @@
 <?php
 include "connection.php";
+include "lib/people.php";
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST'
     || !isset($_POST['employeeid'], $_POST['password'], $_POST['name'], $_POST['re_password'])) {
     redirect('signup.php');
 }
 csrf_verify();
-
-// Same name normalisation as before: upper-case, strip honorific prefixes.
-function normalize_name($data)
-{
-    $data = strtoupper(trim(stripslashes($data)));
-    $prefix = array("MR.", "MS.", "MRS.", "DR.", "MR", "MS", "MRS", "DR");
-    foreach ($prefix as $p) {
-        if (substr($data, 0, strlen($p)) == $p) {
-            $data = substr($data, strlen($p));
-        }
-    }
-    return trim($data);
-}
 
 $name = normalize_name((string) $_POST['name']);
 $employeeid = trim((string) $_POST['employeeid']);
@@ -57,9 +45,10 @@ if (mysqli_num_rows($res) > 0) {
     fail('An account already exists for this email or Employee ID');
 }
 
-$res = db_query("SELECT 1 FROM idtable WHERE employee_id = ? AND name = ?", 'ss', [$employeeid, $name]);
-if (mysqli_num_rows($res) != 1) {
-    fail('Incorrect Employee ID or Name or Both');
+$res = db_query("SELECT name FROM idtable WHERE employee_id = ? LIMIT 2", 's', [$employeeid]);
+$listed = mysqli_num_rows($res) === 1 ? mysqli_fetch_assoc($res) : null;
+if (!$listed || normalize_name($listed['name']) !== $name) {
+    fail('This name and Employee ID are not on the society list. Check the spelling, or ask your society admin to add you.');
 }
 
 db_query(

@@ -5,10 +5,13 @@ if (is_admin()) {
     redirect('admin.php');
 }
 include "lib/ui.php";
+include "lib/people.php";
 $error = get_flash('error');
 $rows = ui_concerns();
 $counts = status_counts($rows);
-$houses = require __DIR__ . '/lib/houses.php';
+// Only ACC has a fixed list of houses; residents of other societies type theirs.
+$society = my_society();
+$houses = !$society || $society['acc_houses'] ? require __DIR__ . '/lib/houses.php' : null;
 $open = $counts['open'] + $counts['ongoing'];
 page_start(t('Home'), 'home.php');
 ?>
@@ -43,13 +46,22 @@ page_start(t('Home'), 'home.php');
 
         <fieldset class="step">
             <legend><?php echo te('Which house?'); ?></legend>
+            <?php if ($houses) { ?>
             <div class="two">
                 <label><?php echo te('House type'); ?>
                     <select name="house-type" id="house-type"><?php foreach (array_keys($houses) as $h) { ?><option><?php echo $h; ?></option><?php } ?></select></label>
                 <label><?php echo te('House number'); ?>
                     <select name="house-number" id="house-number"><?php foreach ($houses['A'] as $n) { ?><option><?php echo $n; ?></option><?php } ?></select></label>
             </div>
-            <p class="house-plate" aria-hidden="true"><?php echo icon('home'); ?><span data-plate>A1</span></p>
+            <?php } else { ?>
+            <div class="two">
+                <label><?php echo te('Block or tower (letters)'); ?>
+                    <input type="text" name="house-type" id="house-type" maxlength="5" pattern="[A-Za-z]{1,5}" required autocapitalize="characters" placeholder="B"></label>
+                <label><?php echo te('House number'); ?>
+                    <input type="text" name="house-number" id="house-number" maxlength="6" pattern="[0-9A-Za-z]{1,6}" required autocapitalize="characters" placeholder="204"></label>
+            </div>
+            <?php } ?>
+            <p class="house-plate" aria-hidden="true"><?php echo icon('home'); ?><span data-plate><?php echo $houses ? 'A1' : ''; ?></span></p>
         </fieldset>
 
         <fieldset class="step">

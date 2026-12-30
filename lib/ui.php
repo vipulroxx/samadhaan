@@ -131,7 +131,7 @@ function ui_concerns()
 {
     static $rows = null;
     if ($rows === null) {
-        $sql = "SELECT id, concernid, name, houseid, category, concern, issuedon, attendedon,
+        $sql = "SELECT id, userid, concernid, name, houseid, category, concern, issuedon, attendedon,
                        attendedby, agency, price, status FROM concern ";
         $res = is_admin()
             ? db_query($sql . "ORDER BY issuedon DESC")
@@ -176,6 +176,7 @@ function nav_items()
         return [
             ['admin.php', 'chart', 'Dashboard'],
             ['admin.php#board', 'list', 'All concerns'],
+            ['people.php', 'users', 'People'],
             ['tools.php', 'sparkles', 'Home care'],
             ['help.php', 'phone', 'Emergency'],
         ];
@@ -272,7 +273,8 @@ function page_end()
     </div>
 </div>
 <nav class="bottom" aria-label="<?php echo te('Main menu'); ?>">
-    <?php foreach ($items as $n => $i) {
+    <?php // Admins reach the board through the middle button.
+    foreach (array_values(array_filter($items, function ($i) { return $i[0] !== 'admin.php#board'; })) as $n => $i) {
         if ($n === 2) { ?>
     <a class="bottom-main" href="<?php echo is_admin() ? 'admin.php#board' : 'home.php#raise'; ?>"><span><?php echo icon(is_admin() ? 'search' : 'plus'); ?></span><?php echo te(is_admin() ? 'Find' : 'Raise'); ?></a>
         <?php } ?>

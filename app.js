@@ -228,8 +228,9 @@ if (wiz) {
     const back = $('[data-back]', wiz), next = $('[data-next]', wiz), send = $('[type=submit]', wiz);
     const cat = () => ($('[name=category]:checked', wiz) || {}).value;
     let at = 0;
-    const fillNumbers = v => { num.replaceChildren(...houses[type.value].map(n => el('option', {}, n))); if (houses[type.value].includes(v)) num.value = v; plate(); };
-    const plate = () => { $('[data-plate]').textContent = type.value + num.value; };
+    // Without a house list (houses is null) both fields are typed.
+    const fillNumbers = v => { if (!houses) { if (v) num.value = v; return plate(); } num.replaceChildren(...houses[type.value].map(n => el('option', {}, n))); if (houses[type.value].includes(v)) num.value = v; plate(); };
+    const plate = () => { $('[data-plate]').textContent = (type.value + num.value).toUpperCase(); };
     const keep = () => save('draft', { cat: cat(), text: text.value });
     const left = () => { $('[data-left]').textContent = t('%s letters left', 2000 - text.value.length); };
     function phrases() {
@@ -243,7 +244,7 @@ if (wiz) {
         marks.forEach((m, n) => m.classList.toggle('on', n <= i));
         back.hidden = i === 0; next.hidden = i === 3; send.hidden = i !== 3;
         if (i === 3) {
-            const rows = [['Category', $('.cat:has(:checked) b', wiz)?.textContent], ['House', type.value + num.value], ['Details', text.value.trim().slice(0, 90)]];
+            const rows = [['Category', $('.cat:has(:checked) b', wiz)?.textContent], ['House', (type.value + num.value).toUpperCase()], ['Details', text.value.trim().slice(0, 90)]];
             $('[data-review]').replaceChildren(...rows.map(([a, b]) => el('div', {}, el('dt', {}, t(a)), el('dd', {}, b || ''))));
         }
         if (focus) $('input:checked, select, textarea, input', steps[i])?.focus({ preventScroll: true });
@@ -253,13 +254,13 @@ if (wiz) {
     function ok() { checkText(); const bad = $$('input, select, textarea', steps[at]).find(i => !i.checkValidity()); if (bad) bad.reportValidity(); return !bad; }
     wiz.classList.add('live');
     const draft = load('draft', {}), home = load('house', {});
-    if (houses[home.type]) type.value = home.type;
+    if (houses ? houses[home.type] : home.type) type.value = home.type;
     fillNumbers(home.number);
     if (draft.text) text.value = draft.text;
     const saved = draft.cat && $(`[name=category][value="${CSS.escape(draft.cat)}"]`, wiz);
     if (saved) saved.checked = true;
-    type.addEventListener('change', () => fillNumbers());
-    num.addEventListener('change', plate);
+    type.addEventListener(houses ? 'change' : 'input', () => fillNumbers());
+    num.addEventListener(houses ? 'change' : 'input', plate);
     text.addEventListener('input', () => { checkText(); left(); keep(); });
     $$('[name=category]', wiz).forEach(r => {
         r.addEventListener('change', () => { phrases(); keep(); });
