@@ -1,93 +1,134 @@
-<?php 
-    include "connection.php";
-    require_admin();
-    $success = get_flash('success');
-?>
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Samadhaan</title>
-        <link rel="stylesheet" type="text/css" href="style.css">
-        <link rel="apple-touch-icon" sizes="57x57" href="./icon/apple-icon-57x57.png">
-        <link rel="apple-touch-icon" sizes="60x60" href="./icon/apple-icon-60x60.png">
-        <link rel="apple-touch-icon" sizes="72x72" href="./icon/apple-icon-72x72.png">
-        <link rel="apple-touch-icon" sizes="76x76" href="./icon/apple-icon-76x76.png">
-        <link rel="apple-touch-icon" sizes="114x114" href="./icon/apple-icon-114x114.png">
-        <link rel="apple-touch-icon" sizes="120x120" href="./icon/apple-icon-120x120.png">
-        <link rel="apple-touch-icon" sizes="144x144" href="./icon/apple-icon-144x144.png">
-        <link rel="apple-touch-icon" sizes="152x152" href="./icon/apple-icon-152x152.png">
-        <link rel="apple-touch-icon" sizes="180x180" href="./icon/apple-icon-180x180.png">
-        <link rel="icon" type="image/png" sizes="192x192" href="./icon/android-icon-192x192.png">
-        <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
-        <link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png">
-        <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
-        <link rel="manifest" href="/manifest.json">
-        <meta name="msapplication-TileColor" content="#ffffff">
-        <meta name="msapplication-TileImage" content="./icon/ms-icon-144x144.png">
-        <meta name="theme-color" content="#ffffff">
-        <script type="text/javascript" src="./filter.js"></script>
-    </head>
-    <body>
-        <?php
-            // Fetch all concerns from the database
-            $result = db_query("SELECT * FROM concern ORDER BY issuedon DESC");
+<?php
+include "connection.php";
+require_admin();
+include "lib/ui.php";
+$success = get_flash('success');
+$error = get_flash('error');
+$rows = ui_concerns();
+$counts = status_counts($rows);
+$total = count($rows);
 
-            // Check if there are any concerns
-            if (mysqli_num_rows($result) === 0) {
-                echo "<p>No concerns found in the database.</p>";
-            }
-        ?>
-        <div id="greeting">
-            <h1>Hello, <?php echo isset($_SESSION['name']) ? e($_SESSION['name']) : "Admin"; ?>!</h1>
-            <a href="logout.php">Logout</a>
-        </div><br>
-        <?php if ($success) { ?><p class="success"><?php echo e($success); ?></p><?php } ?>
-        <input type="text" id="search-input" onkeydown="filter()" placeholder="Search for something.." title="Type in a query">
-        <div class="concern-table">
-            <table id="concern-table"> 
-                <tr>
-                    <th>Name</th>
-                    <th>Concern ID</th>
-                    <th>Category</th>
-                    <th>Logged On</th>
-                    <th>Attended On</th>
-                    <th>Attended By</th>
-                    <th>Agency</th>
-                    <th>Cost</th>
-                    <th>Concern</th>
-                    <th>Status</th>
-                </tr>
-                <?php while ($row = mysqli_fetch_assoc($result)) { ?>
-                <tr>
-                    <td><?php echo isset($row['name']) && !empty($row['name']) ? e(strtoupper($row['name'])) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['concernid']) && !empty($row['concernid']) ? e(strtoupper($row['concernid'])) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['category']) && !empty($row['category']) ? e(strtoupper($row['category'])) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['issuedon']) && !empty($row['issuedon']) ? e($row['issuedon']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['attendedon']) && !empty($row['attendedon']) ? e($row['attendedon']) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['attendedby']) && !empty($row['attendedby']) ? e(strtoupper($row['attendedby'])) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['agency']) && !empty($row['agency']) ? e(strtoupper($row['agency'])) : "Unknown"; ?></td>
-                    <td><?php echo isset($row['price']) && !empty($row['price']) ? e($row['price']) : "Unknown"; ?></td>
-                    <td>
-                        <form action="concern.php" method="GET">
-                            <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
-                            <input type="submit" value="View">
-                        </form>
-                    </td>
-                    <td style="color: #005869; 
-                        <?php 
-                            if (isset($row['status']) && $row['status'] == "COMPLETED") 
-                                echo "color: white; background-color: #f00;";
-                            elseif (isset($row['status']) && $row['status'] == "ONGOING") 
-                                echo "color: #f00; background: repeating-linear-gradient(-55deg,#ffcccb,#ffcccb 10px,#fff 10px,#fff 20px);";
-                            elseif (isset($row['status']) && $row['status'] == "NOT STARTED")
-                                echo "color: black; background: linear-gradient(to bottom,#ffcccb,#ffcccb 50%,#ff726f 50%,#ff726f);";
-                        ?>
-                    ">
-                        <b><?php echo isset($row['status']) && !empty($row['status']) ? e($row['status']) : "Unknown"; ?></b>
-                    </td>
-                </tr>
-                <?php } ?>
-            </table>
+// ---- Figures for the dashboard ----
+$months = [];
+for ($i = 5; $i >= 0; $i--) {
+    $ts = strtotime(date('Y-m-01') . " -$i month");
+    $months[date('Y-m', $ts)] = ['label' => t(date('M', $ts)), 'in' => 0, 'out' => 0];
+}
+$byCat = array_fill_keys(array_keys(ui_categories()), 0);
+$byBlock = [];
+$byAgency = [];
+$spent = 0;
+$waitDays = [];
+$late = 0;
+foreach ($rows as $r) {
+    $k = status_key($r['status']);
+    $byCat[category_key($r['category'])]++;
+    $m = substr((string) $r['issuedon'], 0, 7);
+    if (isset($months[$m])) {
+        $months[$m]['in']++;
+    }
+    $m = substr((string) $r['attendedon'], 0, 7);
+    if ($k === 'done' && isset($months[$m])) {
+        $months[$m]['out']++;
+    }
+    if (preg_match('/^([A-Z]+)\d/', strtoupper((string) $r['houseid']), $hit)) {
+        $byBlock[$hit[1]] = (isset($byBlock[$hit[1]]) ? $byBlock[$hit[1]] : 0) + 1;
+    }
+    $spent += (int) $r['price'];
+    $agency = strtoupper(trim((string) $r['agency']));
+    if ($agency !== '' && $r['price']) {
+        $byAgency[$agency] = (isset($byAgency[$agency]) ? $byAgency[$agency] : 0) + (int) $r['price'];
+    }
+    if ($r['attendedon']) {
+        $waitDays[] = max(0, strtotime($r['attendedon']) - strtotime($r['issuedon'])) / 86400;
+    }
+    if ($k !== 'done' && days_since($r['issuedon']) > 7) {
+        $late++;
+    }
+}
+arsort($byBlock);
+arsort($byAgency);
+$avg = $waitDays ? round(array_sum($waitDays) / count($waitDays), 1) : null;
+
+function bars(array $data, $format = null)
+{
+    $max = $data ? max(1, max($data)) : 1;
+    echo '<ul class="bars">';
+    foreach ($data as $label => $n) {
+        $shown = $format ? $format($n) : $n;
+        echo '<li data-tip="' . e($label . ': ' . $shown) . '"><span>' . e($label) . '</span><i><u style="width:' . round($n / $max * 100, 1) . '%"></u></i><b>' . e($shown) . '</b></li>';
+    }
+    echo '</ul>';
+}
+$catNames = [];
+foreach ($byCat as $k => $n) {
+    $catNames[category_name($k)] = $n;
+}
+arsort($catNames);
+$peak = 1;
+foreach ($months as $m) {
+    $peak = max($peak, $m['in'], $m['out']);
+}
+page_start(t('Dashboard'), 'admin.php');
+notice_box($success, 'success');
+notice_box($error, 'error');
+?>
+<section class="hero">
+    <div class="hero-text">
+        <h1><?php echo e(greeting()); ?>, <span class="shine"><?php echo e(first_name()); ?></span></h1>
+        <p class="lead"><?php echo $late ? te('%s concerns have waited more than a week.', $late) : te('No concern has waited more than a week.'); ?></p>
+        <a class="btn btn-ink" href="#board"><?php echo te('Open the board') . icon('arrow'); ?></a>
+    </div>
+    <?php echo skyline($counts); ?>
+    <?php if ($rows) { ?><p class="hero-key"><span><i class="k-gold"></i><?php echo te('Solved'); ?></span><span><i class="k-pink"></i><?php echo te('Still open'); ?></span></p><?php } ?>
+</section>
+
+<div class="stats stats-5">
+    <?php foreach ($counts as $k => $n) { ?>
+    <button type="button" class="card stat glow s-<?php echo $k; ?>" data-pick="<?php echo $k; ?>" aria-pressed="false"><b data-num="<?php echo $n; ?>"><?php echo $n; ?></b><span><?php echo e(status_label($k)); ?></span></button>
+    <?php } ?>
+    <div class="card stat"><b><?php echo $avg === null ? '–' : e($avg); ?></b><span><?php echo te('Average days to attend'); ?></span></div>
+    <div class="card stat"><b><?php echo rupees($spent); ?></b><span><?php echo te('Total cost'); ?></span></div>
+</div>
+
+<?php if ($rows) { ?>
+<div class="charts">
+    <section class="card chart-wide">
+        <h2><?php echo te('Last six months'); ?></h2>
+        <p class="legend"><span><i class="c-in"></i><?php echo te('Raised'); ?></span><span><i class="c-out"></i><?php echo te('Completed'); ?></span></p>
+        <div class="columns">
+            <?php foreach ($months as $m) { ?>
+            <div data-tip="<?php echo e($m['label'] . ' · ' . t('Raised') . ' ' . $m['in'] . ' · ' . t('Completed') . ' ' . $m['out']); ?>">
+                <div class="pair"><i class="c-in" style="height:<?php echo round($m['in'] / $peak * 100, 1); ?>%"></i><i class="c-out" style="height:<?php echo round($m['out'] / $peak * 100, 1); ?>%"></i></div>
+                <span><?php echo e($m['label']); ?></span></div>
+            <?php } ?>
         </div>
-    </body>
-</html>
+        <details><summary><?php echo te('Show as a table'); ?></summary><table class="mini"><tr><th><?php echo te('Month'); ?></th><th><?php echo te('Raised'); ?></th><th><?php echo te('Completed'); ?></th></tr>
+            <?php foreach ($months as $m) { ?><tr><td><?php echo e($m['label']); ?></td><td><?php echo $m['in']; ?></td><td><?php echo $m['out']; ?></td></tr><?php } ?></table></details>
+    </section>
+    <section class="card"><h2><?php echo te('By category'); ?></h2><?php bars($catNames); ?></section>
+    <section class="card"><h2><?php echo te('By house type'); ?></h2><?php bars(array_slice($byBlock, 0, 6, true)); ?></section>
+    <?php if ($byAgency) { ?><section class="card"><h2><?php echo te('Cost by agency'); ?></h2><?php bars(array_slice($byAgency, 0, 6, true), 'rupees'); ?></section><?php } ?>
+</div>
+<?php } ?>
+
+<section id="board">
+    <div class="row-head"><h2><?php echo te('All concerns'); ?></h2></div>
+    <?php if (!$total) {
+        empty_state('No concerns yet', 'They appear here as soon as a resident raises one.');
+    } else {
+        concern_filters(['<div class="toggle" role="group" aria-label="' . te('View') . '"><button type="button" data-view="board" aria-pressed="true">' . te('Board') . '</button><button type="button" data-view="table" aria-pressed="false">' . te('Table') . '</button></div>']);
+        ?>
+    <div class="board" data-board>
+        <?php foreach (['open', 'ongoing', 'done'] as $col) { ?>
+        <section class="col s-<?php echo $col; ?>" data-col="<?php echo $col; ?>">
+            <h3><?php echo e(status_label($col)); ?> <b data-col-count><?php echo $counts[$col]; ?></b></h3>
+            <div data-list><?php foreach ($rows as $r) { if (status_key($r['status']) === $col) { concern_card($r, true); } } ?></div>
+        </section>
+        <?php } ?>
+    </div>
+    <div class="table-wrap card" data-table hidden></div>
+    <p class="none muted" data-none hidden><?php echo te('Nothing matches. Try fewer words or clear the filters.'); ?></p>
+    <?php } ?>
+</section>
+<?php page_end();

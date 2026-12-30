@@ -43,31 +43,25 @@
         'isssssss',
         [$userid, $concern_id, $name, $houseid, $category, $concern, $issuedon, $image]
     );
+
+    include "lib/ui.php";
+    page_start(t('Concern submitted'), 'home.php');
 ?>
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Samadhaan</title>
-        <link rel="stylesheet" type="text/css" href="style.css">
-    </head>
-    <body>
-        <div id="greeting">
-            <h1 style="font-size:30px;">Hello, <?php echo e($_SESSION['name']); ?>!</h1>
-            <a style="position:absolute; right: 7%;"href="past.php">My Concerns</a>
-            <a style="position:absolute; right: 0px;"href="logout.php">Logout</a>
-        </div>
-        <form>
-            <h2>Your concern has been submitted!</h2>
-            <p style="text-align:center"><b><u>CONCERN DETAILS</u></b></p>
-            <label>HOUSE</label>
-            <?php echo e($houseid) ?><br><br>
-            <label>CONCERN ID</label>
-            <?php echo e($concern_id) ?><br><br>
-            <label>CATEGORY</label>
-            <?php echo e(strtoupper($category)) ?><br><br>
-            <label>CONCERN</label>
-            <?php echo nl2br(e($concern)) ?><br>
-            <a style="text-decoration: none; color: #1690A7; float:left; margin-left: 24%; margin-top: 40px;" href="home.php">SUBMIT ANOTHER CONCERN</a>
-        </form>
-    </body>
-</html>
+<section class="card ticket" data-celebrate data-clear-draft>
+    <span class="ticket-ok"><?php echo icon('check'); ?></span>
+    <h1><?php echo te('Your concern has been submitted'); ?></h1>
+    <p class="muted"><?php echo te('Keep this number to follow it.'); ?></p>
+    <p class="ticket-no"><?php echo e($concern_id); ?></p>
+    <dl class="facts">
+        <div><dt><?php echo te('House'); ?></dt><dd><?php echo e($houseid); ?></dd></div>
+        <div><dt><?php echo te('Category'); ?></dt><dd><?php echo e(category_name($category)); ?></dd></div>
+    </dl>
+    <p class="say"><?php echo nl2br(e($concern)); ?></p>
+    <div class="actions no-print">
+        <a class="btn btn-main" href="past.php"><?php echo te('Follow my concerns'); ?></a>
+        <button type="button" class="btn" data-copy="<?php echo e($concern_id); ?>"><?php echo te('Copy number'); ?></button>
+        <button type="button" class="btn" data-print><?php echo icon('print') . te('Print'); ?></button>
+        <a class="btn" href="home.php#raise"><?php echo te('Raise another'); ?></a>
+    </div>
+</section>
+<?php page_end();

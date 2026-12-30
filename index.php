@@ -1,42 +1,18 @@
-<?php include "connection.php"; $error = get_flash('error'); ?>
-<!DOCTYPE html>
-<html>
-<head>
-	<title>Samadhaan</title>
-	<link rel="stylesheet" type="text/css" href="style.css">
-	<link rel="apple-touch-icon" sizes="57x57" href="./icon/apple-icon-57x57.png">
-	<link rel="apple-touch-icon" sizes="60x60" href="./icon/apple-icon-60x60.png">
-	<link rel="apple-touch-icon" sizes="72x72" href="./icon/apple-icon-72x72.png">
-	<link rel="apple-touch-icon" sizes="76x76" href="./icon/apple-icon-76x76.png">
-	<link rel="apple-touch-icon" sizes="114x114" href="./icon/apple-icon-114x114.png">
-	<link rel="apple-touch-icon" sizes="120x120" href="./icon/apple-icon-120x120.png">
-	<link rel="apple-touch-icon" sizes="144x144" href="./icon/apple-icon-144x144.png">
-	<link rel="apple-touch-icon" sizes="152x152" href="./icon/apple-icon-152x152.png">
-	<link rel="apple-touch-icon" sizes="180x180" href="./icon/apple-icon-180x180.png">
-	<link rel="icon" type="image/png" sizes="192x192"  href="./icon/android-icon-192x192.png">
-	<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
-	<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png">
-	<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
-	<link rel="manifest" href="/manifest.json">
-	<meta name="msapplication-TileColor" content="#ffffff">
-	<meta name="msapplication-TileImage" content="./icon/ms-icon-144x144.png">
-	<meta name="theme-color" content="#ffffff">
-</head>
-<body>
-     <form action="login.php" method="post">
-     	<h2>LOGIN</h2>
-     	<?php echo csrf_field(); ?>
-     	<?php if ($error) { ?>
-     		<p class="error"><?php echo e($error); ?></p>
-     	<?php } ?>
-     	<label>Employee ID</label>
-     	<input type="text" name="employeeid" placeholder="Employee ID"><br>
-
-     	<label>Password</label>
-     	<input type="password" name="password" placeholder="Password"><br>
-
-     	<button type="submit">Login</button>
-          <a href="signup.php" class="ca">Create an account</a>
-     </form>
-</body>
-</html>
+<?php
+include "connection.php";
+include "lib/ui.php";
+$error = get_flash('error');
+auth_page(t('Log in'), function () use ($error) { ?>
+    <form action="login.php" method="post">
+        <h2><?php echo te('Welcome home'); ?></h2>
+        <p class="muted"><?php echo te('Log in to raise a concern or follow one.'); ?></p>
+        <?php echo csrf_field(); ?>
+        <?php notice_box($error, 'error'); ?>
+        <label for="employeeid"><?php echo te('Employee ID'); ?></label>
+        <input type="text" id="employeeid" name="employeeid" autocomplete="username" required autofocus>
+        <label for="password"><?php echo te('Password'); ?></label>
+        <div class="pass"><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+        <button type="submit" class="btn btn-main btn-wide"><?php echo te('Log in') . icon('arrow'); ?></button>
+        <a href="signup.php" class="ca"><?php echo te('Create an account'); ?></a>
+    </form>
+<?php });

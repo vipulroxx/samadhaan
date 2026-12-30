@@ -1,69 +1,28 @@
-<?php include "connection.php"; $error = get_flash('error'); $success = get_flash('success'); $old = get_flash('old', []); ?>
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Samadhaan</title>
-        <link rel="stylesheet" type="text/css" href="style.css">
-        <link rel="apple-touch-icon" sizes="57x57" href="./icon/apple-icon-57x57.png">
-        <link rel="apple-touch-icon" sizes="60x60" href="./icon/apple-icon-60x60.png">
-        <link rel="apple-touch-icon" sizes="72x72" href="./icon/apple-icon-72x72.png">
-        <link rel="apple-touch-icon" sizes="76x76" href="./icon/apple-icon-76x76.png">
-        <link rel="apple-touch-icon" sizes="114x114" href="./icon/apple-icon-114x114.png">
-        <link rel="apple-touch-icon" sizes="120x120" href="./icon/apple-icon-120x120.png">
-        <link rel="apple-touch-icon" sizes="144x144" href="./icon/apple-icon-144x144.png">
-        <link rel="apple-touch-icon" sizes="152x152" href="./icon/apple-icon-152x152.png">
-        <link rel="apple-touch-icon" sizes="180x180" href="./icon/apple-icon-180x180.png">
-        <link rel="icon" type="image/png" sizes="192x192"  href="./icon/android-icon-192x192.png">
-        <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
-        <link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png">
-        <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
-        <link rel="manifest" href="/manifest.json">
-        <meta name="msapplication-TileColor" content="#ffffff">
-        <meta name="msapplication-TileImage" content="./icon/ms-icon-144x144.png">
-        <meta name="theme-color" content="#ffffff">
-    </head>
-    <body>
-        <form action="signup-check.php" method="POST">
-            <h2>SIGN UP</h2>
-            <?php echo csrf_field(); ?>
-            <?php if ($error) { ?>
-                <p class="error"><?php echo e($error); ?></p>
-            <?php } ?>
-
-            <?php if ($success) { ?>
-                <p class="success"><?php echo e($success); ?></p>
-            <?php } ?>
-
-            <label>Name</label>
-            <input type="text" 
-                    name="name" 
-                    placeholder="Full Name"
-                    value="<?php echo e(isset($old['name']) ? $old['name'] : ''); ?>"><br>
-
-            <label>Employee ID</label>
-            <input type="text" 
-                    name="employeeid" 
-                    placeholder="Employee ID"
-                    value="<?php echo e(isset($old['employeeid']) ? $old['employeeid'] : ''); ?>"><br>
-
-            <label>Email</label>
-            <input type="email" 
-                    name="email" 
-                    placeholder="Email Address"
-                    value="<?php echo e(isset($old['email']) ? $old['email'] : ''); ?>"><br>
-            
-            <label>Password</label>
-            <input type="password" 
-                    name="password" 
-                    placeholder="Password"><br>
-
-            <label>Re Password</label>
-            <input type="password" 
-                    name="re_password" 
-                    placeholder="Re_Password"><br>
-
-            <button type="submit">Sign Up</button>
-            <a href="index.php" class="ca">Already have an account?</a>
-        </form>
-    </body>
-</html>
+<?php
+include "connection.php";
+include "lib/ui.php";
+$error = get_flash('error');
+$success = get_flash('success');
+$old = get_flash('old', []);
+auth_page(t('Create an account'), function () use ($error, $success, $old) {
+    $val = function ($k) use ($old) { return e(isset($old[$k]) ? $old[$k] : ''); }; ?>
+    <form action="signup-check.php" method="POST" <?php echo $success ? 'data-celebrate' : ''; ?>>
+        <h2><?php echo te('Join your society'); ?></h2>
+        <p class="muted"><?php echo te('Use the name and Employee ID in the society records.'); ?></p>
+        <?php echo csrf_field(); ?>
+        <?php notice_box($error, 'error'); notice_box($success, 'success'); ?>
+        <label for="name"><?php echo te('Full name'); ?></label>
+        <input type="text" id="name" name="name" autocomplete="name" required value="<?php echo $val('name'); ?>">
+        <label for="employeeid"><?php echo te('Employee ID'); ?></label>
+        <input type="text" id="employeeid" name="employeeid" autocomplete="username" required value="<?php echo $val('employeeid'); ?>">
+        <label for="email"><?php echo te('Email'); ?></label>
+        <input type="email" id="email" name="email" autocomplete="email" required value="<?php echo $val('email'); ?>">
+        <label for="password"><?php echo te('Password'); ?></label>
+        <div class="pass"><input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required data-strength></div>
+        <p class="strength" aria-live="polite"><i></i><span><?php echo te('At least 8 characters'); ?></span></p>
+        <label for="re_password"><?php echo te('Repeat password'); ?></label>
+        <div class="pass"><input type="password" id="re_password" name="re_password" autocomplete="new-password" required data-match="password"></div>
+        <button type="submit" class="btn btn-main btn-wide"><?php echo te('Create account'); ?></button>
+        <a href="index.php" class="ca"><?php echo te('Already have an account?'); ?></a>
+    </form>
+<?php });

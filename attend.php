@@ -1,75 +1,31 @@
 <?php
     include "connection.php";
     require_admin();
+    include "lib/ui.php";
     $id = isset($_GET['concern-id']) ? (int) $_GET['concern-id'] : 0;
     $row = $id > 0 ? mysqli_fetch_assoc(db_query("SELECT id FROM concern WHERE id = ?", 'i', [$id])) : null;
     $error = get_flash('error');
     $old = get_flash('old', []);
     function old($k) { global $old; return isset($old[$k]) ? e($old[$k]) : ''; }
-?>
-<html>
-    <head>
-        <title>Samadhaan</title>
-        <link rel="stylesheet" type="text/css" href="style.css">
-        <link rel="apple-touch-icon" sizes="57x57" href="./icon/apple-icon-57x57.png">
-        <link rel="apple-touch-icon" sizes="60x60" href="./icon/apple-icon-60x60.png">
-        <link rel="apple-touch-icon" sizes="72x72" href="./icon/apple-icon-72x72.png">
-        <link rel="apple-touch-icon" sizes="76x76" href="./icon/apple-icon-76x76.png">
-        <link rel="apple-touch-icon" sizes="114x114" href="./icon/apple-icon-114x114.png">
-        <link rel="apple-touch-icon" sizes="120x120" href="./icon/apple-icon-120x120.png">
-        <link rel="apple-touch-icon" sizes="144x144" href="./icon/apple-icon-144x144.png">
-        <link rel="apple-touch-icon" sizes="152x152" href="./icon/apple-icon-152x152.png">
-        <link rel="apple-touch-icon" sizes="180x180" href="./icon/apple-icon-180x180.png">
-        <link rel="icon" type="image/png" sizes="192x192"  href="./icon/android-icon-192x192.png">
-        <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
-        <link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png">
-        <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
-        <link rel="manifest" href="/manifest.json">
-        <meta name="msapplication-TileColor" content="#ffffff">
-        <meta name="msapplication-TileImage" content="./icon/ms-icon-144x144.png">
-        <meta name="theme-color" content="#ffffff">
-    </head>
-    <body>
-        <?php if ($row) { ?>
-        <div id="greeting">
-            <h1>Hello, <?php echo e($_SESSION['name']); ?>!</h1>
-            <a href="logout.php">Logout</a>
-            <a href="admin.php">Home</a>
-        </div>
-        <form class="attend-form" action="assign.php" method="POST" enctype="multipart/form-data">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
-            <?php if ($error) { ?>
-                <p class="error"><?php echo e($error); ?></p>
-            <?php } ?>
-
-            <label>ATTENDEE NAME</label>
-            <input type="text" name="attendee-name" value="<?php echo old('attendee-name'); ?>"><br>
-
-            <label>AGENCY NAME</label>
-            <input type="text" name="agency" value="<?php echo old('agency'); ?>"><br>
-
-            <label>TOTAL PRICE</label>
-            <input type="number" min="0" name="price" value="<?php echo old('price'); ?>"><br>
-
-            <label>UPLOAD SIGNATURE</label>
-            <input type="file" name="file"><br>
-
-            <div class="controls">
-                <label>STATUS</label>
-                <label style="color:black;" class="radio">
-                    <input type="radio" name="status" <?php if (isset($old['status']) && $old['status']=="ONGOING") echo "checked";?> value="ONGOING">
-                    ONGOING
-                </label>
-                <label style="color:black;" class="radio">
-                    <input type="radio" name="status" <?php if (isset($old['status']) && $old['status']=="COMPLETED") echo "checked";?> value="COMPLETED">
-                    COMPLETED
-                </label>
-            </div>
-            <input class="attend-submit" type="submit" value="Submit">
-        </form>
-        <?php } else { ?>
-        <p>Concern not found.</p>
-        <?php } ?>
-    </body>
-</html>
+    page_start(t('Attend with a photo'), 'admin.php#board');
+    if ($row) { ?>
+<a class="back" href="concern.php?concern-id=<?php echo (int) $row['id']; ?>"><?php echo icon('chevron') . te('Back'); ?></a>
+<form class="card narrow" action="assign.php" method="POST" enctype="multipart/form-data">
+    <h1><?php echo te('Attend with a photo'); ?></h1>
+    <?php echo csrf_field(); ?>
+    <input type="hidden" name="concern-id" value="<?php echo (int) $row['id']; ?>">
+    <?php notice_box($error, 'error'); ?>
+    <label><?php echo te('Attended by'); ?><input type="text" name="attendee-name" required maxlength="255" value="<?php echo old('attendee-name'); ?>"></label>
+    <label><?php echo te('Agency'); ?><input type="text" name="agency" required maxlength="255" value="<?php echo old('agency'); ?>"></label>
+    <label><?php echo te('Cost in rupees'); ?><input type="number" min="0" max="2147483647" name="price" required value="<?php echo old('price'); ?>"></label>
+    <fieldset class="pick"><legend><?php echo te('Status'); ?></legend>
+        <?php foreach (['ONGOING' => 'ongoing', 'COMPLETED' => 'done'] as $v => $k) { ?>
+        <label><input type="radio" name="status" required value="<?php echo $v; ?>" <?php echo isset($old['status']) && $old['status'] === $v ? 'checked' : ''; ?>><?php echo e(status_label($k)); ?></label><?php } ?>
+    </fieldset>
+    <label class="drop" data-drop><input type="file" name="file" accept="image/*" required><?php echo icon('camera'); ?><b><?php echo te('Signature or photo of the finished work'); ?></b><img alt="<?php echo te('Your photo'); ?>" hidden></label>
+    <button class="btn btn-main btn-wide" type="submit"><?php echo te('Save'); ?></button>
+</form>
+<?php } else {
+        empty_state('Concern not found', 'It may have been removed.');
+    }
+    page_end();
