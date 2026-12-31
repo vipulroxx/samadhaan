@@ -3,6 +3,7 @@ include "connection.php";
 require_admin();
 include "lib/ui.php";
 include "lib/people.php";
+include "lib/charts.php";
 $success = get_flash('success');
 $error = get_flash('error');
 $rows = ui_concerns();
@@ -30,15 +31,39 @@ for ($i = 5; $i >= 0; $i--) {
     $ts = strtotime(date('Y-m-01') . " -$i month");
     $months[date('Y-m', $ts)] = ['label' => t(date('M', $ts)), 'in' => 0, 'out' => 0];
 }
-$byCat = array_fill_keys(array_keys(ui_categories()), 0);
 $byBlock = [];
 $byAgency = [];
+$agencyName = [];
 $spent = 0;
 $waitDays = [];
 $late = 0;
+$days = [];
+for ($i = 29; $i >= 0; $i--) {
+    $days[date('Y-m-d', strtotime("-$i day"))] = 0;
+}
+$none = ['open' => 0, 'ongoing' => 0, 'done' => 0];
+$catStatus = [];
+foreach (array_keys(ui_categories()) as $c) {
+    $catStatus[category_name($c)] = $none;
+}
+$waiting = array_fill_keys([t('0 to 2 days'), t('3 to 7 days'), t('8 to 30 days'), t('More than 30 days')], 0);
+$homes = [];
+$catWait = [];
 foreach ($rows as $r) {
     $k = status_key($r['status']);
-    $byCat[category_key($r['category'])]++;
+    $cat = category_name($r['category']);
+    $catStatus[$cat][$k]++;
+    $day = substr((string) $r['issuedon'], 0, 10);
+    if (isset($days[$day])) {
+        $days[$day]++;
+    }
+    if ($k !== 'done') {
+        $age = days_since($r['issuedon']);
+        $waiting[t($age <= 2 ? '0 to 2 days' : ($age <= 7 ? '3 to 7 days' : ($age <= 30 ? '8 to 30 days' : 'More than 30 days')))]++;
+    }
+    $home = strtoupper((string) $r['houseid']);
+    $homes[$home] = isset($homes[$home]) ? $homes[$home] : $none;
+    $homes[$home][$k]++;
     $m = substr((string) $r['issuedon'], 0, 7);
     if (isset($months[$m])) {
         $months[$m]['in']++;
@@ -53,10 +78,13 @@ foreach ($rows as $r) {
     $spent += (int) $r['price'];
     $agency = strtoupper(trim((string) $r['agency']));
     if ($agency !== '' && $r['price']) {
+        // One agency can be typed in different cases: count it once, show the first spelling.
+        $agencyName[$agency] = isset($agencyName[$agency]) ? $agencyName[$agency] : trim((string) $r['agency']);
+        $agency = $agencyName[$agency];
         $byAgency[$agency] = (isset($byAgency[$agency]) ? $byAgency[$agency] : 0) + (int) $r['price'];
     }
     if ($r['attendedon']) {
-        $waitDays[] = max(0, strtotime($r['attendedon']) - strtotime($r['issuedon'])) / 86400;
+        $waitDays[] = $catWait[$cat][] = max(0, strtotime($r['attendedon']) - strtotime($r['issuedon'])) / 86400;
     }
     if ($k !== 'done' && days_since($r['issuedon']) > 7) {
         $late++;
@@ -64,23 +92,12 @@ foreach ($rows as $r) {
 }
 arsort($byBlock);
 arsort($byAgency);
+uasort($homes, function ($a, $b) { return array_sum($b) - array_sum($a); });
+$catWait = array_map(function ($d) { return round(array_sum($d) / count($d), 1); }, $catWait);
+arsort($catWait);
 $avg = $waitDays ? round(array_sum($waitDays) / count($waitDays), 1) : null;
 
-function bars(array $data, $format = null)
-{
-    $max = $data ? max(1, max($data)) : 1;
-    echo '<ul class="bars">';
-    foreach ($data as $label => $n) {
-        $shown = $format ? $format($n) : $n;
-        echo '<li data-tip="' . e($label . ': ' . $shown) . '"><span>' . e($label) . '</span><i><u style="width:' . round($n / $max * 100, 1) . '%"></u></i><b>' . e($shown) . '</b></li>';
-    }
-    echo '</ul>';
-}
-$catNames = [];
-foreach ($byCat as $k => $n) {
-    $catNames[category_name($k)] = $n;
-}
-arsort($catNames);
+uasort($catStatus, function ($a, $b) { return array_sum($b) - array_sum($a); });
 $peak = 1;
 foreach ($months as $m) {
     $peak = max($peak, $m['in'], $m['out']);
@@ -117,6 +134,7 @@ notice_box($error, 'error');
 
 <?php if ($rows) { ?>
 <div class="charts">
+    <section class="card chart-full"><h2><?php echo te('Raised each day, last 30 days'); ?></h2><?php day_columns($days); ?></section>
     <section class="card chart-wide">
         <h2><?php echo te('Last six months'); ?></h2>
         <p class="legend"><span><i class="c-in"></i><?php echo te('Raised'); ?></span><span><i class="c-out"></i><?php echo te('Completed'); ?></span></p>
@@ -130,10 +148,13 @@ notice_box($error, 'error');
         <details><summary><?php echo te('Show as a table'); ?></summary><table class="mini"><tr><th><?php echo te('Month'); ?></th><th><?php echo te('Raised'); ?></th><th><?php echo te('Completed'); ?></th></tr>
             <?php foreach ($months as $m) { ?><tr><td><?php echo e($m['label']); ?></td><td><?php echo $m['in']; ?></td><td><?php echo $m['out']; ?></td></tr><?php } ?></table></details>
     </section>
-    <section class="card"><h2><?php echo te('By category'); ?></h2><?php bars($catNames); ?></section>
-    <?php if ($pick === null && count($societies) > 1) { ?><section class="card"><h2><?php echo te('By society'); ?></h2><?php bars($bySociety); ?></section><?php } ?>
+    <section class="card chart-wide"><h2><?php echo te('By category'); ?></h2><?php status_bars($catStatus); ?></section>
+    <?php if ($pick === null && count($bySociety) > 1) { ?><section class="card"><h2><?php echo te('By society'); ?></h2><?php bars($bySociety); ?></section><?php } ?>
     <section class="card"><h2><?php echo te('By house type'); ?></h2><?php bars(array_slice($byBlock, 0, 6, true)); ?></section>
+    <section class="card"><h2><?php echo te('How long open concerns have waited'); ?></h2><?php bars($waiting); ?></section>
     <?php if ($byAgency) { ?><section class="card"><h2><?php echo te('Cost by agency'); ?></h2><?php bars(array_slice($byAgency, 0, 6, true), 'rupees'); ?></section><?php } ?>
+    <section class="card chart-wide"><h2><?php echo te('Homes with the most concerns'); ?></h2><?php status_bars(array_slice($homes, 0, 6, true)); ?></section>
+    <?php if ($catWait) { ?><section class="card chart-wide"><h2><?php echo te('Average days to attend, by category'); ?></h2><?php bars($catWait); ?></section><?php } ?>
 </div>
 <?php } ?>
 

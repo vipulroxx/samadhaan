@@ -91,19 +91,25 @@ page_start(t('People'), 'people.php');
         <button class="btn"><?php echo te('Show'); ?></button>
     </form>
     <?php if ($shown) { ?>
-    <form action="people_save.php" method="POST">
+    <form action="people_save.php" method="POST" data-movers>
         <?php echo csrf_field(); ?><input type="hidden" name="do" value="move">
-        <div class="table-wrap card"><table>
-            <tr><th><span class="sr"><?php echo te('Select'); ?></span></th><th><?php echo te('Full name'); ?></th><th><?php echo te('Employee ID'); ?></th><th><?php echo te('Society'); ?></th><th><?php echo te('Account'); ?></th><th><?php echo te('Concerns'); ?></th></tr>
+        <div class="table-wrap card">
+            <label class="tick-all" hidden><input class="tick" type="checkbox" data-all><?php echo te('Tick everyone shown'); ?></label>
+            <table class="list list-people">
+            <thead><tr><th scope="col"><span class="sr"><?php echo te('Select'); ?></span></th><th scope="col"><?php echo te('Full name'); ?></th><th scope="col"><?php echo te('Society'); ?></th><th scope="col"><?php echo te('Account'); ?></th><th scope="col" class="num"><?php echo te('Concerns'); ?></th></tr></thead>
+            <tbody>
             <?php foreach (array_slice($shown, 0, $limit) as $p) { ?>
-            <tr><td><input class="tick" type="checkbox" name="ids[]" value="<?php echo e($p['employee_id']); ?>" aria-label="<?php echo e($p['name']); ?>"></td>
-                <td><?php echo e(ucwords(strtolower((string) $p['name']))); ?></td><td><?php echo e($p['employee_id']); ?></td>
-                <td><?php echo e($society_name($p['sid'])); ?></td><td><?php echo te($p['users'] ? 'Yes' : 'Not yet'); ?></td><td><?php echo $p['concerns']; ?></td></tr>
+            <tr><td class="cell-tick"><input class="tick" type="checkbox" name="ids[]" value="<?php echo e($p['employee_id']); ?>" aria-label="<?php echo e($p['name']); ?>"></td>
+                <td class="cell-main"><div class="who"><?php echo avatar($p['name']); ?><div><b><?php echo e(ucwords(strtolower((string) $p['name']))); ?></b><small><?php echo e($p['employee_id']); ?></small></div></div></td>
+                <td data-label="<?php echo te('Society'); ?>"><span class="place<?php echo $p['sid'] ? '' : ' place-none'; ?>"><?php echo icon('building') . e($society_name($p['sid'])); ?></span></td>
+                <td data-label="<?php echo te('Account'); ?>"><span class="chip chip-<?php echo $p['users'] ? 'done' : 'open'; ?>"><?php echo icon($p['users'] ? 'check' : 'clock') . te($p['users'] ? 'Yes' : 'Not yet'); ?></span></td>
+                <td class="num" data-label="<?php echo te('Concerns'); ?>"><?php echo $p['concerns'] ? '<b class="count">' . $p['concerns'] . '</b>' : '<span class="muted">0</span>'; ?></td></tr>
             <?php } ?>
-        </table></div>
+            </tbody></table>
+        </div>
         <?php if (count($shown) > $limit) { ?><p class="muted"><?php echo te('Showing the first %s. Search to find others.', $limit); ?></p><?php } ?>
         <?php if ($societies) { ?>
-        <div class="card move-people"><label><?php echo te('Move ticked people to'); ?><select name="society"><?php $society_options(); ?></select></label>
+        <div class="card move-people move-bar"><b data-ticked></b><label><?php echo te('Move ticked people to'); ?><select name="society"><?php $society_options(); ?></select></label>
             <button class="btn btn-main"><?php echo te('Move'); ?></button></div>
         <?php } ?>
     </form>

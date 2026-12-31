@@ -333,6 +333,8 @@ function concern_attrs(array $r)
         'time' => (int) strtotime((string) $r['issuedon']), 'price' => (int) $r['price'], 'search' => $search,
         'csv' => ui_json([$r['concernid'], $r['name'], $r['houseid'], $r['category'], $r['concern'], $r['issuedon'],
             $r['attendedon'], $r['attendedby'], $r['agency'], $r['price'], $r['status']]),
+        'raised' => ui_date($r['issuedon']), 'attended' => ui_date($r['attendedon']),
+        'cost' => $r['price'] ? rupees($r['price']) : '', 'wait' => status_key($r['status']) === 'done' ? 0 : days_since($r['issuedon']),
     ];
     $out = 'data-concern';
     foreach ($a as $k => $v) {
@@ -340,6 +342,17 @@ function concern_attrs(array $r)
         $out .= ' data-' . $k . '="' . htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
     }
     return $out;
+}
+
+/** Round badge with a person's initials; app.js draws the same one in the concerns table. */
+function avatar($name)
+{
+    $words = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
+    $letters = '';
+    foreach (array_slice($words, 0, 2) as $w) {
+        $letters .= preg_match('/^./u', $w, $m) ? $m[0] : '';
+    }
+    return '<span class="avatar tone-' . (strlen((string) $name) % 4) . '" aria-hidden="true">' . e(strtoupper($letters)) . '</span>';
 }
 
 function concern_card(array $r, $admin = false)

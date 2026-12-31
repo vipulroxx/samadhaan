@@ -296,12 +296,59 @@ if (wiz) {
 }
 if ($('[data-clear-draft]')) save('draft', {});
 
+/* ---- People: tick many at once ---- */
+const movers = $('[data-movers]');
+if (movers) {
+    const ticks = $$('[name="ids[]"]', movers), all = $('[data-all]', movers), bar = $('.move-bar', movers);
+    const count = () => {
+        const n = ticks.filter(i => i.checked).length;
+        all.checked = n === ticks.length; all.indeterminate = n > 0 && n < ticks.length;
+        if (bar) { bar.hidden = !n; $('[data-ticked]', bar).textContent = t('%s ticked', n); }
+    };
+    all.closest('label').hidden = false;
+    all.addEventListener('change', () => { ticks.forEach(i => { i.checked = all.checked; }); count(); });
+    movers.addEventListener('change', e => { if (ticks.includes(e.target)) count(); });
+    addEventListener('pageshow', count);
+    count();
+}
+
 /* ---- Search, filter and sort concerns ---- */
 const cards = () => $$('[data-concern]');
 const STATUS = { open: 'NOT STARTED', ongoing: 'ONGOING', done: 'COMPLETED' };
 const CSV_HEAD = ['Concern ID', 'Name', 'House', 'Category', 'Concern', 'Raised on', 'Attended on', 'Attended by', 'Agency', 'Cost', 'Status'];
 const filters = $('[data-filters]');
-let table = false;
+let table = false, tableMax = 25;
+const STATUS_NAME = { open: 'Not started', ongoing: 'Ongoing', done: 'Completed' };
+const properName = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+const avatar = name => el('span', { className: 'avatar tone-' + new TextEncoder().encode(name).length % 4, 'aria-hidden': 'true' },
+    name.trim().split(/\s+/).slice(0, 2).map(w => [...w][0] || '').join('').toUpperCase());
+/** The admin table: a few rich columns; the CSV keeps every field. */
+function drawTable(wrap, list) {
+    const sort = $('[data-sort]');
+    const cell = (label, cls, ...kids) => el('td', { className: cls, 'data-label': t(label) }, ...kids);
+    const sorter = (label, now, to, cls) => el('th', { scope: 'col', className: cls, 'aria-sort': now }, el('button', { type: 'button', 'data-sorts': label, onclick() {
+        sort.value = to; applyFilters(); $(`[data-sorts="${label}"]`, wrap).focus();
+    } }, t(label), el('i', { 'aria-hidden': 'true' }, now === 'ascending' ? '↑' : now === 'descending' ? '↓' : '↕')));
+    const head = el('tr', {}, el('th', { scope: 'col' }, t('Concern')), el('th', { scope: 'col' }, t('Resident')),
+        sorter('Raised', { new: 'descending', old: 'ascending' }[sort.value] || 'none', sort.value === 'new' ? 'old' : 'new', ''),
+        el('th', { scope: 'col' }, t('Attended')), sorter('Cost', sort.value === 'price' ? 'descending' : 'none', 'price', 'num'), el('th', { scope: 'col' }, t('Status')));
+    const rows = list.slice(0, tableMax).map(c => {
+        const d = c.dataset, v = JSON.parse(d.csv), name = String(v[1] || '');
+        return el('tr', { className: 's-' + d.status },
+            cell('Concern', 'cell-main', el('div', { className: 'who' }, $('.cat-ico', c).cloneNode(true), el('div', {},
+                el('a', { href: 'concern.php?concern-id=' + d.id }, $('h3 a', c).textContent), el('p', { className: 'clamp-1', title: v[4] || '' }, v[4] || ''), el('small', {}, '#' + (v[0] || d.id))))),
+            cell('Resident', '', el('div', { className: 'who' }, avatar(name), el('span', {}, properName(name)))),
+            cell('Raised', 'nowrap', d.raised, d.wait > 7 ? el('small', { className: 'late' }, t('%s days waiting', d.wait)) : null),
+            cell('Attended', '', ...(d.attended ? [v[7] || d.attended, ...[v[8], v[7] && d.attended].filter(Boolean).map(x => el('small', {}, x))] : [el('span', { className: 'muted' }, t('Not yet'))])),
+            cell('Cost', 'num', d.cost ? el('b', {}, d.cost) : el('span', { className: 'muted' }, '–')),
+            cell('Status', '', el('select', { className: 'pill pill-' + d.status, 'data-row-move': d.id, 'aria-label': t('Status') + ' #' + (v[0] || d.id) },
+                ...Object.keys(STATUS_NAME).map(k => el('option', { value: k, selected: k === d.status }, t(STATUS_NAME[k]))))));
+    });
+    wrap.replaceChildren(el('table', { className: 'list' }, el('thead', {}, head), el('tbody', {}, ...rows)));
+    if (list.length > tableMax) wrap.append(el('button', { type: 'button', className: 'btn more', onclick() {
+        const from = tableMax; tableMax += 25; applyFilters(); $$('tbody a', wrap)[from]?.focus();
+    } }, t('Show %s more', Math.min(25, list.length - tableMax))));
+}
 function applyFilters() {
     const words = $('#search-input').value.toLowerCase().split(/\s+/).filter(Boolean);
     const f = $$('[data-f]').map(s => [s.dataset.f, s.value]).filter(x => x[1]);
@@ -324,10 +371,7 @@ function applyFilters() {
     const wrap = $('[data-table]');
     if (wrap) {
         $('[data-board]').hidden = table; wrap.hidden = !table || !n;
-        if (table) wrap.replaceChildren(el('table', {}, el('tr', {}, ...CSV_HEAD.map(h => el('th', {}, t(h)))), ...shown(by).map(c => {
-            const v = JSON.parse(c.dataset.csv);
-            return el('tr', {}, ...v.map((x, i) => el('td', {}, i ? (x ?? '') : el('a', { href: 'concern.php?concern-id=' + c.dataset.id }, x || '–'))));
-        })));
+        if (table) drawTable(wrap, shown(by));
     }
 }
 const shown = by => cards().filter(c => !c.hidden).sort(by || (() => 0));
@@ -356,6 +400,9 @@ if (board) {
         if (!res.ok || !/admin\.php$/.test(new URL(res.url).pathname)) throw new Error('not saved');
         v[6] = attended; v[10] = STATUS[to];
         card.dataset.csv = JSON.stringify(v); card.dataset.status = to;
+        const [y, m, day] = attended ? attended.slice(0, 10).split('-').map(Number) : [];
+        card.dataset.attended = y ? `${day} ${t(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1])} ${y}` : '';
+        card.dataset.wait = to === 'done' ? 0 : Math.max(0, Math.floor((Date.now() / 1000 - card.dataset.time) / 86400));
         $('[data-move]', card).value = to;
         $(`[data-col=${to}] [data-list]`).append(card);
         applyFilters();
@@ -364,7 +411,7 @@ if (board) {
         const from = card.dataset.status, was = JSON.parse(card.dataset.csv)[6];
         if (from === to || card.dataset.busy) return;
         card.dataset.busy = 1;
-        const failed = () => { $('[data-move]', card).value = card.dataset.status; toast(t('Not saved. Reload the page and try again.')); };
+        const failed = () => { $('[data-move]', card).value = card.dataset.status; applyFilters(); toast(t('Not saved. Reload the page and try again.')); };
         try {
             await sendMove(card, to, was || (to === 'open' ? '' : nowIndia()));
             if (to === 'done') celebrate();
@@ -372,6 +419,12 @@ if (board) {
         } catch (e) { failed(); } finally { delete card.dataset.busy; }
     }
     let held = null;
+    $('[data-table]')?.addEventListener('change', async e => {
+        const id = e.target.dataset.rowMove;
+        if (!id) return;
+        await move($(`[data-concern][data-id="${id}"]`), e.target.value);
+        $(`[data-row-move="${id}"]`)?.focus();
+    });
     board.addEventListener('change', e => { if (e.target.matches('[data-move]')) move(e.target.closest('[data-concern]'), e.target.value); });
     board.addEventListener('dragstart', e => { held = e.target.closest('[data-concern]'); if (held) { e.dataTransfer.setData('text/plain', held.dataset.id); held.classList.add('dragging'); } });
     board.addEventListener('dragend', () => { held?.classList.remove('dragging'); held = null; $$('.col.over').forEach(c => c.classList.remove('over')); });
